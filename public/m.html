@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>VTK Mobile · VIK</title>
+<title>VTK Mobile · VNK</title>
 <style>
   :root {
     --navy: #1E2761; --navy-dark: #0F1838;
@@ -41,6 +41,11 @@
   .a-cell.clicked { transform: scale(.94); }
   .a-cell.empty { background: #F1F5F9; border: 2px dashed #E2E8F0; cursor: default; }
   .a-cell.back { background: #E8EDF3; border: 2px solid #CBD5E1; color: #334155; font-size: 30px; font-weight: bold; line-height: 1; }
+  /* VNK (숫자표시 패드) — 휴대폰 표시용 */
+  .pad-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 320px; margin: 6px auto 2px; }
+  .b-cell { aspect-ratio: 1; background: #C4E0F5; border: 2px solid #A6D2F0; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: bold; color: var(--navy); }
+  .b-cell.empty { background: #F1F5F9; border: 2px dashed #E2E8F0; }
+  .pad-note-vnk { font-size: 13px; color: var(--text-muted); text-align: center; line-height: 1.6; margin: 2px auto 10px; max-width: 300px; }
   .btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; }
   .btn-secondary { background: #EEF2F7; color: var(--navy); border: 1px solid #CBD5E1; flex: 0.7; }
   .btn-primary { background: var(--amber); color: var(--navy-dark); }
@@ -126,6 +131,7 @@ let highlightOn = false; // 위치 강조 기능 제거(항상 꺼짐)
 
 // 격자 매핑: 숫자 d는 셀 numericIndices[pi[d]] 에 위치 (server.js와 동일 규칙)
 const NUMERIC_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10];
+const STD_PI = [9, 0, 1, 2, 3, 4, 5, 6, 7, 8];
 const POS_LABEL = {
   0: '좌상단', 1: '상단', 2: '우상단',
   3: '좌중단', 4: '중단', 5: '우중단',
@@ -136,7 +142,8 @@ const POS_LABEL = {
 // ─────────── 다국어 사전 (화면 문구는 모두 여기서 관리) ───────────
 const I18N = {
   ko: {
-    headerSub: 'Channel \u2461 · Mobile · VIK (무표시)',
+    headerSub: 'Channel \u2461 · Mobile · VNK (숫자표시)',
+    padNoteVnk: 'PC의 입력 패드에서, 아래 숫자 위치대로 비밀번호를 순서대로 눌러 제출하세요.',
     connecting: '서버에 연결 중...',
     scanGuideTitle: '데모를 다시 시작합니다',
     scanGuideBody: 'PC 화면의 "휴대폰으로 스캔하여 시작" QR을 휴대폰 카메라로 스캔해 주세요.',
@@ -177,7 +184,8 @@ const I18N = {
     reasonBadCoord: '잘못된 좌표'
   },
   en: {
-    headerSub: 'Channel \u2461 · Mobile · VIK (blank)',
+    headerSub: 'Channel \u2461 · Mobile · VNK (numbered)',
+    padNoteVnk: 'On the PC input pad, tap your password positions shown below, in order, to submit.',
     connecting: 'Connecting to the server...',
     scanGuideTitle: 'Restart the demo',
     scanGuideBody: 'Scan the "Scan with your phone to start" QR on the PC screen with your phone camera.',
@@ -245,7 +253,7 @@ function applyLanguage() {
   if (authResult) { renderAuthResult(); return; }                               // 실패 배너
   if (expiredShown) { renderExpired(); return; }                                // 세션 종료 안내
   if (confirmShown) { showConfirm(pairData && pairData.accessInfo); return; }    // 확인 화면: 현재 언어로 재표시
-  if (document.getElementById('padA')) redrawTexts();
+  if (document.getElementById('padB')) renderPadBDisplay();
 }
 
 // 이미 그려진 화면의 문구만 현재 언어로 교체(입력 상태는 유지)
@@ -353,7 +361,6 @@ function showConfirm(info) {
         <button class="btn btn-primary lr-confirm" id="confirmLoginBtn">${t('btnConfirmLogin')}</button>
       </div>
     </div>
-    <div class="pw-notice">${t('pwNotice')}</div>
     <div class="qr-ttl-static">${qrTtlText(fmtMMSS((pairData && pairData.qrTtlMs) || 60000))}</div>`;
   const cb = document.getElementById('confirmLoginBtn'); if (cb) cb.onclick = confirmLogin;
   const xb = document.getElementById('cancelLoginBtn'); if (xb) xb.onclick = cancelLogin;
@@ -363,8 +370,8 @@ function showConfirm(info) {
 function confirmLogin() {
   confirmShown = false;
   socket.emit('confirm-login', { sid });
-  renderPadA();
-  startPhoneCountdown(pairData && pairData.qrTtlMs);   // '확인' 클릭 시점부터 만료 카운트다운 시작(VIK)
+  renderPadBDisplay();
+  startPhoneCountdown(pairData && pairData.qrTtlMs);   // '확인' 클릭 시점부터 만료 카운트다운 시작(VNK 표시)
 }
 // 취소 → PC는 새 QR 재발급(서버가 pc-sid에 renew-session 중계), 휴대폰은 취소 안내
 function cancelLogin() {
@@ -378,38 +385,18 @@ function showError(title, msg) {
   document.getElementById('content').innerHTML = `<div class="error-screen"><h2>${title}</h2><p>${msg}</p></div>`;
 }
 
-function renderPadA() {
-  let html = `
-    <div class="progress" id="progress"></div>
-    <div class="pad-a" id="padA"></div>
-    <div class="pw-notice pw-notice-vik" id="pwNoticeVik">${t('pwNoticeShort')}</div>`;
-  document.getElementById('content').innerHTML = html;
-
-  // 진행 점
-  const prog = document.getElementById('progress');
-  for (let i = 0; i < pwLen; i++) { const d = document.createElement('div'); d.className = 'dot'; prog.appendChild(d); }
-
-  // 무표시 패드 (3x4, 9·11 빈 셀)
-  const padA = document.getElementById('padA');
+function renderPadBDisplay() {
+  const curPi = (pi && pi.length === 10) ? pi : STD_PI;
+  const cellDigit = new Array(12).fill(null);
+  for (let d = 0; d < 10; d++) { cellDigit[NUMERIC_INDICES[curPi[d]]] = d; }
+  let html = '<div class="pad-note-vnk">' + t('padNoteVnk') + '</div><div class="pad-b" id="padB">';
   for (let i = 0; i < 12; i++) {
-    const cell = document.createElement('div');
-    if (i === 11) {                       // (4,3) 위치: 백스페이스(한 자리 삭제)
-      cell.className = 'a-cell back';
-      cell.innerHTML = '\u2190';
-      cell.onclick = () => handleBackspace(cell);
-    } else if (i === 9) {
-      cell.className = 'a-cell empty';
-    } else {
-      cell.className = 'a-cell';
-      cell.dataset.index = i;
-      cell.innerHTML = '<span class="pt"></span>';
-      cell.onclick = () => handleCellClick(i, cell);
-    }
-    padA.appendChild(cell);
+    if (i === 9 || i === 11) html += '<div class="b-cell empty"></div>';
+    else html += '<div class="b-cell">' + cellDigit[i] + '</div>';
   }
-
+  html += '</div>';
+  document.getElementById('content').innerHTML = html;
   setTimeout(fitToScreen, 0);
-  showPrompt();
 }
 
 function handleCellClick(idx, el) {
@@ -525,7 +512,7 @@ function showResult(success) {
     setTimeout(() => { if (successShown) showScanGuide(); }, 3000);   // 3초 후 홈과 동일: '카메라로 스캔' 안내 화면
   } else {
     authResult = 'fail'; renderAuthResult();
-    setTimeout(() => { authResult = null; userInput = []; locked = false; renderPadA(); }, 3000);
+    setTimeout(() => { authResult = null; userInput = []; locked = false; renderPadBDisplay(); }, 3000);
   }
 }
 // 제한시간 초과: '세션이 종료되었습니다 · QR 다시 스캔' 3초 → 카메라 스캔 모드
@@ -596,8 +583,21 @@ function stopCamera() {
 // PC가 1분 무입력으로 새 세션으로 돌아가면 → 이 창에 '재스캔' 안내 표시
 socket.on('session-expired', () => { showExpired(); });
 
+// PC가 좌표를 제출하면 서버가 결과를 양쪽에 통보 → 휴대폰도 성공/실패 표시
+socket.on('auth-result', ({ success }) => {
+  if (success) {
+    stopPhoneCountdown();
+    successShown = true; authResult = null;
+    renderSuccess();
+    setTimeout(() => { if (successShown) showScanGuide(); }, 3000);
+  } else {
+    authResult = 'fail'; renderAuthResult();
+    setTimeout(() => { if (!successShown && !scanGuideShown && !cameraShown) { authResult = null; renderPadBDisplay(); } }, 3000);
+  }
+});
+
 // 인증 성공 후 서버가 자동 재배치한 새 π를 반영(휴대폰 패드는 무표시이므로 내부 상태만 갱신)
-socket.on('pi-updated', ({ pi: newPi }) => { if (newPi) pi = newPi; });
+socket.on('pi-updated', ({ pi: newPi }) => { if (newPi) { pi = newPi; if (document.getElementById('padB')) renderPadBDisplay(); } });
 
 // KO/EN은 같은 세션의 PC·휴대폰 양쪽을 동시에 전환 (버튼 누른 쪽 언어로 동기화)
 socket.on('set-lang', ({ lang }) => setLanguage(lang));

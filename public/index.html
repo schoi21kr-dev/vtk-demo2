@@ -78,6 +78,18 @@
   /* 체험용 비밀번호 안내 */
   .demo-hint { font-size: 13px; text-align: center; line-height: 1.6; margin: 0 auto 16px; max-width: 420px; padding: 9px 14px; border-radius: 8px; background: rgba(212,165,116,.12); border: 1px solid rgba(212,165,116,.45); color: var(--text-mid); }
   .demo-hint b { color: var(--amber, #B07C3A); letter-spacing: 2px; }
+  .progress { display: flex; gap: 10px; justify-content: center; margin: 2px 0 14px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #D9DEE6; border: 1px solid #C3C9D2; }
+  .dot.filled { background: var(--amber); border-color: var(--amber-bright); }
+  .pad-a { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 320px; margin: 0 auto; }
+  .a-cell { aspect-ratio: 1; background: #C4E0F5; border: 2px solid #A6D2F0; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; transition: transform .08s, background .12s; }
+  .a-cell .pt { width: 9px; height: 9px; border-radius: 50%; background: rgba(30,39,97,0.4); }
+  .a-cell:active, .a-cell.clicked { transform: scale(.94); }
+  .a-cell.empty { background: #F8FAFC; border: 2px dashed var(--border); cursor: default; }
+  .a-cell.back { background: #E8EDF3; border: 2px solid #CBD5E1; color: #334155; font-size: 30px; font-weight: bold; }
+  .pw-notice { margin: 14px auto 0; font-size: 16px; color: var(--text-mid); text-align: center; line-height: 1.5; }
+  .pw-notice b { color: #B07C3A; letter-spacing: 2px; }
+  .pw-notice-vik { margin: 12px auto 2px; font-size: 16px; }
   .pad-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 320px; margin: 0 auto; }
   .b-cell { aspect-ratio: 1; background: #C4E0F5; border: 2px solid #A6D2F0; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: bold; color: var(--blue-dark); }
   .b-cell.empty { background: #F8FAFC; border: 2px dashed var(--border); }
@@ -154,8 +166,9 @@
     <div id="stage2" style="display:none;">
       <div id="pcKeypadView">
         <div class="panel">
-          <h2 data-i18n="padBHeading">&#9313; VNK &middot; 숫자표시 (PC)</h2>
-          <div id="padArea"><div class="pad-wait" data-i18n-html="padWait">인증 세션을 시작하면<br>VNK가 표시됩니다.</div></div>
+          <h2 data-i18n="padBHeading">&#9313; VIK &middot; 좌표입력 (PC)</h2>
+          <div id="padArea"><div class="pad-wait" data-i18n-html="padWait">인증 세션을 시작하면<br>입력 패드가 표시됩니다.</div></div>
+          <div class="pw-notice pw-notice-vik" id="pwNoticeVik"></div>
           <div style="text-align:center;"><div class="qr-ttl" id="qrTtl2" style="display:none;"></div></div>
         </div>
         <div id="resultBanner" style="margin-top:16px;"></div>
@@ -177,7 +190,11 @@ let sessionUserId = null;
 let stage2Shown = false;
 const NUMERIC_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]; // 9·11은 빈 셀
 const STD_PI = [9, 0, 1, 2, 3, 4, 5, 6, 7, 8]; // 일반 순서 키패드(1·2·3/4·5·6/7·8·9/0)
-let currentPi = null;   // 서버가 발급한 실제 π (스캔 시 VTK 배치로 전환)
+let currentPi = null;   // 서버가 발급한 실제 π (좌표→숫자 매핑은 서버가 수행)
+let userInput = [];     // PC(VIK)에서 탭한 좌표열
+let locked = false;     // 제출 중/결과 표시 중 입력 잠금
+const PW_LEN = 4;
+const DEMO_PASSWORD = '1357';   // 데모용 비밀번호(화면엔 ****로만 표시)
 // 허브(런처)에서 전환되어 온 경우(?h=): 첫 세션은 QR 대신 '연결됨'을 표시하고 휴대폰을 바로 인증 화면으로 보낸다
 const HUB_ID = new URLSearchParams(location.search).get('h') || null;
 let hubFirst = !!HUB_ID;
@@ -204,10 +221,11 @@ const I18N = {
     timeLabel: '요청 시각',
     confirmWarn: '경고! 이 화면이 지금 사용 중인 PC와 다르면 진행하지 마세요.',
     stage2Title: '2단계',
-    padBHeading: '\u2461 VNK · 숫자표시 (PC)',
+    padBHeading: '\u2461 VIK · 좌표입력 (PC)',
     padNote: '아래 가상 숫자키패드에서 비밀번호 4자리의 <b>위치</b>를 확인 후 휴대폰의 가상 입력키패드에서 비밀번호 위치를 터치하세요.',
     demoHint: '체험용 비밀번호는 <b>1357</b>입니다. 아래에서 1·3·5·7의 위치를 찾아 휴대폰에서 같은 자리를 순서대로 누르세요.',
-    padWait: '인증 세션을 시작하면<br>VNK가 표시됩니다.',
+    padWait: '인증 세션을 시작하면<br>입력 패드가 표시됩니다.',
+    pwNoticeShort: '현재 비밀번호 <b>****</b>',
     logTitle: '\u258E MESSAGE FLOW LOG (실시간 서버 통신)',
     userPending: '(휴대폰에서 입력)',
     logReady: 'PC 클라이언트 준비됨.',
@@ -243,10 +261,11 @@ const I18N = {
     timeLabel: 'Requested at',
     confirmWarn: 'Warning! If this screen is not the PC you are using right now, do not proceed.',
     stage2Title: 'Step 2',
-    padBHeading: '\u2461 VNK · Numbered (PC)',
+    padBHeading: '\u2461 VIK · Coordinate input (PC)',
     padNote: 'Find the <b>positions</b> of your 4-digit password on the virtual numeric keypad below, then touch those positions on the virtual input keypad on your phone.',
     demoHint: 'The demo password is <b>1357</b>. Find where 1, 3, 5 and 7 are below, then tap those same positions on your phone in order.',
-    padWait: 'The VNK will appear<br>once the authentication session starts.',
+    padWait: 'The input pad will appear<br>once the authentication session starts.',
+    pwNoticeShort: 'Current password: <b>****</b>',
     logTitle: '\u258E MESSAGE FLOW LOG (live server communication)',
     userPending: '(entered on phone)',
     logReady: 'PC client ready.',
@@ -295,6 +314,7 @@ function applyLanguage() {
   renderResultBanner();
   if (successShownPC) renderPcSuccessBanner();
   if (hubConnectedShown) showHubConnected(); else if (currentMobileUrl) renderQr(currentMobileUrl);
+  { const _pnv = document.getElementById('pwNoticeVik'); if (_pnv && _pnv.innerHTML.trim()) _pnv.innerHTML = t('pwNoticeShort'); }
   renderTtlPreview();
 }
 
@@ -395,7 +415,7 @@ async function startSession() {
     }
 
     currentPi = data.pi;             // 실제 π는 보관만 (스캔 전에는 사용하지 않음)
-    renderPadB(STD_PI);              // 스캔 전: 일반 순서 키패드 표시
+    // 스캔 전에는 입력 패드를 그리지 않음(stage2 숨김) — '확인' 후 renderPadInput()
     currentQrTtlMs = data.qrTtlMs;   // 입력 단계용 TTL 보관(타이머는 '확인' 후 시작)
   } catch (err) {
     log('logSessionError', 'warning', err.message);
@@ -491,16 +511,52 @@ function showHubConnected() {
 }
 
 // π에 따라 숫자 배치: 숫자 d는 셀 NUMERIC_INDICES[pi[d]] 에 표시 (server.js와 동일 규칙)
-function renderPadB(pi) {
-  const cellDigit = new Array(12).fill(null);
-  for (let d = 0; d < 10; d++) { cellDigit[NUMERIC_INDICES[pi[d]]] = d; }
-  let html = '<div class="pad-b">';
+// VIK 무표시 좌표입력 패드 (PC) — 사용자가 좌표를 탭 → 좌표열 C를 서버에 제출
+function renderPadInput() {
+  const area = document.getElementById('padArea');
+  if (!area) return;
+  area.innerHTML = '<div class="progress" id="progress"></div><div class="pad-a" id="padA"></div>';
+  const prog = document.getElementById('progress');
+  for (let i = 0; i < PW_LEN; i++) { const d = document.createElement('div'); d.className = 'dot'; prog.appendChild(d); }
+  const padA = document.getElementById('padA');
   for (let i = 0; i < 12; i++) {
-    if (i === 9 || i === 11) html += '<div class="b-cell empty"></div>';
-    else html += '<div class="b-cell">' + cellDigit[i] + '</div>';
+    const cell = document.createElement('div');
+    if (i === 11) { cell.className = 'a-cell back'; cell.innerHTML = '\u2190'; cell.onclick = () => handleBackspace(cell); }
+    else if (i === 9) { cell.className = 'a-cell empty'; }
+    else { cell.className = 'a-cell'; cell.dataset.index = i; cell.innerHTML = '<span class="pt"></span>'; cell.onclick = () => handleCellClick(i, cell); }
+    padA.appendChild(cell);
   }
-  html += '</div>';
-  document.getElementById('padArea').innerHTML = html;
+  const pnv = document.getElementById('pwNoticeVik'); if (pnv) pnv.innerHTML = t('pwNoticeShort');
+  updateInputProgress();
+}
+function updateInputProgress() {
+  document.querySelectorAll('#progress .dot').forEach((d, i) => d.classList.toggle('filled', i < userInput.length));
+}
+function handleCellClick(idx, el) {
+  if (locked || userInput.length >= PW_LEN) return;
+  userInput.push(idx);
+  el.classList.add('clicked'); setTimeout(() => el.classList.remove('clicked'), 160);
+  updateInputProgress();
+  if (userInput.length === PW_LEN) submitAuth();
+}
+function handleBackspace(el) {
+  if (locked || userInput.length === 0) return;
+  userInput.pop();
+  el.classList.add('clicked'); setTimeout(() => el.classList.remove('clicked'), 160);
+  updateInputProgress();
+}
+function resetInputPad() { userInput = []; locked = false; renderPadInput(); }
+async function submitAuth() {
+  if (userInput.length !== PW_LEN || locked) return;
+  locked = true;   // 제출 중 잠금 — 성공/실패 화면은 서버의 auth-result 수신에서 처리
+  try {
+    await fetch('/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: 'demo-user', password: DEMO_PASSWORD, sid: currentSid }) });
+    await fetch('/auth/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sid: currentSid, cSequence: userInput }) });
+  } catch (err) {
+    locked = false; log('logSessionError', 'warning', err.message);
+  }
 }
 
 // 휴대폰이 로그인 요청 화면에 도달 → 접속 정보 수신(허브 '연결됨' 화면에 미러 표시)
@@ -516,12 +572,13 @@ socket.on('location-update', ({ location }) => {
 });
 
 socket.on('mobile-paired', () => {
-  // '확인' 클릭(입력 단계 진입) 시점부터 만료 카운트다운 시작 — VNK에 표시
+  // '확인'(입력 단계 진입) 시점부터 만료 카운트다운 시작 — VIK 입력 패드에 표시
   startQrCountdown(currentQrTtlMs);
   log('logPaired', 'success');
   log('logChannel2', 'info');
   showStage2();
-  if (currentPi) renderPadB(currentPi);   // QR 스캔됨 → VTK(π 무작위 배치) 작동
+  userInput = []; locked = false;
+  renderPadInput();   // PC = VIK 무표시 입력 패드(사용자가 좌표 탭 → 제출)
 });
 
 // 휴대폰에서 등록이 완료되면 사용자 ID 표시 갱신
@@ -532,7 +589,7 @@ socket.on('user-registered', ({ userId }) => {
 
 // 새 π 수신 → 숫자판 B 갱신 (인증 성공 후 자동 재배치 / 휴대폰의 수동 재배치)
 socket.on('pi-updated', ({ pi, auto }) => {
-  if (!successShownPC) renderPadB(pi);   // 성공 화면 표시 중에는 키패드 재배치를 숨김 유지
+  currentPi = pi;   // PC는 무표시 입력 패드라 숫자 재배치 표시 없음(좌표만 전송)
   log(auto ? 'logAutoReshuffle' : 'logManualReshuffle', 'system');
 });
 
@@ -545,6 +602,8 @@ socket.on('auth-result', ({ success }) => {
     successRenewTimer = setTimeout(() => { location.href = '/hub?lang=' + LANG; }, 3000);   // 성공 3초 후 홈과 동일: 허브 첫 화면으로
   } else {
     renderResultBanner();
+    locked = true;
+    setTimeout(() => { const rb = document.getElementById('resultBanner'); if (rb) rb.innerHTML = ''; resetInputPad(); }, 3000);
   }
   log('logResult', success ? 'success' : 'warning', success ? t('resultOkWord') : t('resultNgWord'));
 });

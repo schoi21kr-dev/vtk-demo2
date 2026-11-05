@@ -3,12 +3,12 @@
  * PG502 표준화 검토 시연 — 데모 1의 기기 역할 교체판
  *
  * 구성:
- *  - PC      : VNK (0~9 숫자표시) + QR. π를 받아 VNK를 렌더링(참조용).
- *  - 휴대폰  : VIK (무표시 좌표입력). 사용자가 좌표를 탭하여 제출.
- *  - 서버    : 휴대폰이 보낸 좌표열 C를 π로 역매핑하여 인증 판정.
+ *  - PC      : VIK (무표시 좌표입력) + QR. 사용자가 좌표를 탭하여 제출.
+ *  - 휴대폰  : VNK (0~9 숫자표시). π에 따라 숫자 배치를 표시(참조용).
+ *  - 서버    : PC가 보낸 좌표열 C를 π로 역매핑하여 인증 판정.
  *
  * 보안 포인트(데모 1과 대칭):
- *  - 사용자의 입력 좌표는 휴대폰에서만 수집·전송됨 → PC는 클릭 위치를 알지 못함.
+ *  - 숫자 배치(π)는 휴대폰에만 표시되고, 입력 좌표는 PC에서만 수집·전송됨.
  *  - 비밀번호 평문은 통신에 흐르지 않고, 서버는 커밋먼트(해시)만 비교.
  */
 
@@ -219,7 +219,7 @@ app.get('/api/pair/:sid', async (req, res) => {
   });
 });
 
-// 휴대폰(VIK)이 좌표 시퀀스 C 제출
+// PC(VIK)가 좌표 시퀀스 C 제출
 app.post('/auth/submit', (req, res) => {
   const { sid, cSequence } = req.body;
   const session = sessions.get(sid);
@@ -346,7 +346,7 @@ const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`\n╔═══════════════════════════════════════════╗`);
   console.log(`║  VTK Multi-Device Demo 2 Server           ║`);
-  console.log(`║  PC=VNK(숫자) / 휴대폰=VIK(무표시) ║`);
+  console.log(`║  PC=VIK(입력) / 휴대폰=VNK(숫자) ║`);
   console.log(`╚═══════════════════════════════════════════╝`);
   console.log(`Port: ${PORT}`);
 });
