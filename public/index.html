@@ -40,6 +40,11 @@
   .mini-btn.amber { background: var(--amber); color: var(--navy-dark); }
   .mini-btn.ghost { background: #EEF2F7; color: var(--navy); border: 1px solid #CBD5E1; }
   .mode-pill { padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: bold; letter-spacing: .5px; background: var(--amber-light); color: var(--amber-txt); border: 1px solid rgba(212,165,116,.5); }
+  .mode-pill.security { background: #E0ECFB; color: var(--blue-dark); border: 1px solid #A9CCEC; }
+  .enroll-note { font-size: 14px; color: var(--text-mid); line-height: 1.6; }
+  .enroll-count { font-size: 14px; color: var(--green); font-weight: bold; margin-top: 8px; }
+  .no-ap { width: 260px; padding: 60px 16px; text-align: center; color: var(--text-mid); font-size: 15px; line-height: 1.7; }
+  .auth-banner.ng { background: #B91C1C; color: #fff; }
   .mode-auto-note { font-size: 11.5px; color: var(--text-muted); }
   .acct-btns { display: inline-flex; gap: 6px; }
   .acct-btn { padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; background: #F1F5F9; color: var(--text-mid); border: 1px solid #CBD5E1; }
@@ -150,14 +155,14 @@
     <div class="admin-grp">
       <label data-i18n="acctLabel">계정</label>
       <div class="acct-btns">
-        <button class="acct-btn mono active" type="button">demo-user</button>
-        <button class="acct-btn mono" type="button" id="acctAdmin">admin</button>
+        <button class="acct-btn mono" type="button" id="acctDemo" data-acct="demo-user">demo-user</button>
+        <button class="acct-btn mono" type="button" id="acctAdmin" data-acct="admin">admin</button>
       </div>
       <span class="acct-status" id="acctStatus"></span>
     </div>
     <div class="admin-grp">
       <label data-i18n="modeLabel">모드</label>
-      <span class="mode-pill" data-i18n="modeTrial">체험</span>
+      <span class="mode-pill" id="modePill">체험</span>
       <span class="mode-auto-note" data-i18n="modeNote">(계정에 따라 자동)</span>
     </div>
     <div class="admin-grp">
@@ -210,6 +215,18 @@
   <div class="done-wrap panel" id="doneView" style="display:none;"></div>
 </div>
 
+<!-- 승인자 등록 QR 모달 (admin 계정) -->
+<div class="modal-mask" id="enrollModal" style="display:none;">
+  <div class="modal-card" style="text-align:center;">
+    <h3 data-i18n="enrollTitle">승인자 등록 QR</h3>
+    <p class="enroll-note" data-i18n="enrollNote">등록할 사람의 휴대폰 카메라로 스캔하세요. 별명과 PIN 4자리를 정하고 기기를 등록합니다.</p>
+    <div class="qr-box" id="enrollQr" style="margin:12px auto;"></div>
+    <div class="qr-ttl" id="enrollTtl"></div>
+    <div class="enroll-count" id="enrollCount"></div>
+    <div class="modal-btns"><button class="close-btn" id="enrollClose" data-i18n="logClose">닫기</button></div>
+  </div>
+</div>
+
 <!-- 승인 로그 모달 -->
 <div class="modal-mask" id="logModal" style="display:none;">
   <div class="modal-card">
@@ -229,11 +246,21 @@ const I18N = {
   ko: {
     appTitle: 'VTK 데모 2', logMenuBtn: '승인 로그', acctLabel: '계정', reqLabel: '승인 인원',
     reqBtn: (n) => n + '명', modeLabel: '모드', modeTrial: '체험', modeNote: '(계정에 따라 자동)',
-    btnEnrollQr: '승인자 등록 QR', btnAdmin: '승인자 관리', btnRenew: '새 요청',
+    btnEnrollQr: '승인자 등록 QR', btnAdmin: '승인자 관리', btnRenew: '새 요청', modeSecure: '보안',
+    acctStatusAdmin: (n, a, r) => '승인자 ' + n + '명 · 승인 ' + a + '/' + r,
+    reqHintAdmin: (r) => r === 1 ? '등록된 승인자 1명이 QR코드를 촬영하고 승인하세요 (위임 승인)' : '등록된 승인자 ' + r + '명이 차례로 QR코드를 촬영하고 승인하세요',
+    stepA1: '등록된 승인자 휴대폰 카메라로 위 QR 코드를 촬영 (지문·얼굴 등으로 기기 확인)',
+    stepA2: '휴대폰에서 위 숫자를 선택',
+    stepA3: '휴대폰의 숫자 키패드(VNK)를 보고, PC 입력판(VIK)에서 <b>본인 PIN</b>의 위치를 누르면 승인',
+    noApprovers: '등록된 승인자가 없습니다.<br>[승인자 등록 QR]로 먼저 등록하세요.',
+    mcBusyLine: (n) => n + ' 입력 중',
+    enrollTitle: '승인자 등록 QR', enrollNote: '등록할 사람의 휴대폰 카메라로 스캔하세요. 별명과 PIN 4자리를 정하고 기기를 등록합니다.',
+    enrollTtl: (m) => '⏱ 유효 시간 ' + m, enrollCount: (n) => '현재 등록된 승인자 ' + n + '명',
+    doneRejected: (n) => '✗ 반려되었습니다' + (n ? ' (' + n + ')' : ''),
     acctStatus: (a, r) => '승인 ' + a + '/' + r + ' · ' + (r === 1 ? '위임' : '정상'),
     lfReqLabel: '승인 요청', reqText: (s) => s.amount + ' 이체 → ' + s.payee,
     reqHint: (r) => r === 1 ? '참여자 1명이 QR코드를 촬영하고 승인하세요 (위임 승인)' : '참여자 ' + r + '명이 차례로 QR코드를 촬영하고 승인하세요',
-    slot: (k) => '참여자 ' + k, partName: (k) => '참여자 ' + k,
+    slot: (k) => '참여자 ' + k, slotA: (k) => '승인자 ' + k, partName: (k) => '참여자 ' + k,
     qrLoading: 'QR 코드 로딩 중…', qrFailed: 'QR 코드를 만들지 못했습니다',
     mcTime: '남은 시간', mcBusy: (n) => n + '<br>입력 중', mcTurnTime: '입력 시간',
     step1: '휴대폰 카메라(또는 QR 스캐너)로 위 QR 코드를 촬영',
@@ -256,7 +283,7 @@ const I18N = {
     log: {
       created: (d) => '승인 요청 생성 — ' + d.amount + ' → ' + d.payee + ' (필요 ' + d.required + '명)',
       matched: (d) => d.name + ' 세션 확인 번호 일치 — 참여',
-      mismatch: () => '세션 확인 번호 불일치 — 참여 거절',
+      mismatch: (d) => (d.name ? d.name + ' ' : '') + '세션 확인 번호 불일치 — 참여 거절',
       turn: (d) => d.name + ' 차례 — 전용 숫자 배열 생성, 그 휴대폰에만 전달',
       approved: (d) => d.name + ' 번호 확인 — 승인',
       failed: (d) => d.name + ' 번호 불일치 (' + d.fails + '회) — 새 숫자판으로 재시도',
@@ -264,6 +291,10 @@ const I18N = {
       'turn-timeout': (d) => d.name + ' 입력 시간 초과',
       left: (d) => d.name + ' 화면 이탈',
       done: () => '필요 인원 충족 — 최종 승인',
+      scanned: (d) => d.name + ' 휴대폰 스캔 — 등록 기기 확인',
+      rejected: (d) => d.name + ' 반려 — 요청 종료',
+      'denied-unregistered': () => '미등록 기기 접근 거절',
+      'denied-device': () => '기기 확인 실패 — 접근 거절',
       expired: () => '유효 시간 초과 — 요청 만료',
       cancelled: () => '요청 취소'
     },
@@ -272,11 +303,21 @@ const I18N = {
   en: {
     appTitle: 'VTK Demo 2', logMenuBtn: 'Approval log', acctLabel: 'Account', reqLabel: 'Approvers',
     reqBtn: (n) => String(n), modeLabel: 'Mode', modeTrial: 'Trial', modeNote: '(set by account)',
-    btnEnrollQr: 'Approver QR', btnAdmin: 'Manage approvers', btnRenew: 'New request',
+    btnEnrollQr: 'Approver QR', btnAdmin: 'Manage approvers', btnRenew: 'New request', modeSecure: 'Secure',
+    acctStatusAdmin: (n, a, r) => n + ' approver(s) · approved ' + a + '/' + r,
+    reqHintAdmin: (r) => r === 1 ? 'One registered approver scans the QR code and approves (delegated approval)' : r + ' registered approvers scan the QR code and approve, one after another',
+    stepA1: 'A registered approver scans the QR code above with the phone camera (device check by fingerprint, face, etc.)',
+    stepA2: 'Pick the number above on the phone',
+    stepA3: 'Look at the numeric keypad (VNK) on the phone and tap the positions of <b>your own PIN</b> on the PC input pad (VIK) to approve',
+    noApprovers: 'No approvers registered.<br>Register one with [Approver QR] first.',
+    mcBusyLine: (n) => n + ' is entering',
+    enrollTitle: 'Approver registration QR', enrollNote: 'Scan with the new approver\'s phone camera. They choose a nickname and a 4-digit PIN, then register the device.',
+    enrollTtl: (m) => '⏱ Valid for ' + m, enrollCount: (n) => 'Registered approvers: ' + n,
+    doneRejected: (n) => '✗ Rejected' + (n ? ' (' + n + ')' : ''),
     acctStatus: (a, r) => 'approved ' + a + '/' + r + ' · ' + (r === 1 ? 'delegated' : 'normal'),
     lfReqLabel: 'Approval request', reqText: (s) => 'Transfer ' + s.amount + ' → ' + s.payee,
     reqHint: (r) => r === 1 ? 'One participant scans the QR code and approves (delegated approval)' : r + ' participants scan the QR code and approve, one after another',
-    slot: (k) => 'Participant ' + k, partName: (k) => 'Participant ' + k,
+    slot: (k) => 'Participant ' + k, slotA: (k) => 'Approver ' + k, partName: (k) => 'Participant ' + k,
     qrLoading: 'Loading QR code…', qrFailed: 'Could not create the QR code',
     mcTime: 'Time left', mcBusy: (n) => n + '<br>is entering', mcTurnTime: 'Input time',
     step1: 'Scan the QR code above with your phone camera (or a QR scanner)',
@@ -299,7 +340,7 @@ const I18N = {
     log: {
       created: (d) => 'Request created — ' + d.amount + ' → ' + d.payee + ' (' + d.required + ' required)',
       matched: (d) => d.name + ' picked the matching code — joined',
-      mismatch: () => 'Session code mismatch — denied',
+      mismatch: (d) => (d.name ? d.name + ': ' : '') + 'Session code mismatch — denied',
       turn: (d) => d.name + '\'s turn — personal digit layout sent only to that phone',
       approved: (d) => d.name + ' PIN verified — approved',
       failed: (d) => d.name + ' PIN mismatch (' + d.fails + ') — retry with a new keypad',
@@ -307,6 +348,10 @@ const I18N = {
       'turn-timeout': (d) => d.name + ' ran out of time',
       left: (d) => d.name + ' left',
       done: () => 'Required approvals reached — final approval',
+      scanned: (d) => d.name + ' scanned — registered device checked',
+      rejected: (d) => d.name + ' rejected — request closed',
+      'denied-unregistered': () => 'Unregistered device denied',
+      'denied-device': () => 'Device check failed — denied',
       expired: () => 'Time limit reached — request expired',
       cancelled: () => 'Request cancelled'
     },
@@ -328,6 +373,13 @@ const dispAmount = (v) => (v === I18N.ko.defAmount ? t('defAmount') : v);
 const dispPayee = (v) => (v === I18N.ko.defPayee ? t('defPayee') : v);
 
 let required = (function () { const v = parseInt(localStorage.getItem('vtk-d2-required') || '2', 10); return [1, 2, 3].includes(v) ? v : 2; })();
+let acct = localStorage.getItem('vtk-d2-acct') === 'admin' ? 'admin' : 'demo-user';   // demo-user = 체험, admin = 보안(데모 1과 같은 규칙)
+let approverCount = 0, adminLoaded = false;
+const isAdmin = () => acct === 'admin';
+const API = () => isAdmin()
+  ? { req: '/ma/request', get: '/ma/request/', submit: '/ma/submit', cancel: '/ma/cancel', join: 'ma-join-pc' }
+  : { req: '/ma/trial/request', get: '/ma/trial/request/', submit: '/ma/trial/submit', cancel: '/ma/trial/cancel', join: 'tr-join-pc' };
+let runApi = API();   // 지금 진행 중인 요청의 주소
 let rid = null, pcKey = null, phoneUrl = null, state = null;
 let userInput = [], locked = false, starting = false;
 let alertTimer = null, doneTimer = null, seenLogAt = 0;
@@ -340,7 +392,20 @@ function applyLanguage() {
   document.querySelectorAll('[data-i18n]').forEach(el => { const v = t(el.dataset.i18n); if (typeof v === 'string') el.textContent = v; });
   document.getElementById('langKo').classList.toggle('on', LANG === 'ko');
   document.getElementById('langEn').classList.toggle('on', LANG === 'en');
-  document.querySelectorAll('#reqBtns .acct-btn').forEach(b => { b.textContent = t('reqBtn')(+b.dataset.n); b.classList.toggle('active', +b.dataset.n === required); });
+  document.querySelectorAll('#reqBtns .acct-btn').forEach(b => {
+    const n = +b.dataset.n;
+    b.textContent = t('reqBtn')(n);
+    b.classList.toggle('active', n === effRequired());
+    b.disabled = isAdmin() && n > Math.max(approverCount, 1);
+    b.style.opacity = b.disabled ? '.4' : '';
+  });
+  document.getElementById('acctDemo').classList.toggle('active', !isAdmin());
+  document.getElementById('acctAdmin').classList.toggle('active', isAdmin());
+  const mp = document.getElementById('modePill');
+  mp.className = 'mode-pill' + (isAdmin() ? ' security' : ''); mp.textContent = t(isAdmin() ? 'modeSecure' : 'modeTrial');
+  document.getElementById('btnEnrollQr').disabled = !isAdmin();
+  document.getElementById('btnAdmin').disabled = !isAdmin();
+  if (!state) document.getElementById('acctStatus').textContent = isAdmin() ? t('acctStatusAdmin')(approverCount, 0, effRequired()) : t('acctStatus')(0, effRequired());
   renderSteps();
   render();
   if (phoneUrl) renderQr();
@@ -350,11 +415,15 @@ function setLanguage(l) { LANG = l; const u = new URL(location.href); u.searchPa
 document.getElementById('langKo').onclick = () => setLanguage('ko');
 document.getElementById('langEn').onclick = () => setLanguage('en');
 // admin 계정 = 보안 모드(등록된 승인자만) → 보안 모드 승인 화면으로
-document.getElementById('acctAdmin').onclick = () => { location.href = '/approve?mode=secure&lang=' + LANG; };
 document.getElementById('btnHub').onclick = () => { location.href = '/hub?lang=' + LANG; };
 
+// admin(보안)에서는 등록 승인자 수보다 많이 요구할 수 없음
+function effRequired() { return isAdmin() ? Math.max(1, Math.min(required, approverCount || 1)) : required; }
 function renderSteps() {
-  document.getElementById('scanSteps').innerHTML = '<li>' + t('step1') + '</li><li>' + t('step2') + '</li><li>' + t('step3') + '</li>' + (required > 1 ? '<li>' + esc(t('step4')(required)) + '</li>' : '');
+  const r = effRequired();
+  document.getElementById('scanSteps').innerHTML = isAdmin()
+    ? '<li>' + t('stepA1') + '</li><li>' + t('stepA2') + '</li><li>' + t('stepA3') + '</li>' + (r > 1 ? '<li>' + esc(t('step4')(r)) + '</li>' : '')
+    : '<li>' + t('step1') + '</li><li>' + t('step2') + '</li><li>' + t('step3') + '</li>' + (r > 1 ? '<li>' + esc(t('step4')(r)) + '</li>' : '');
 }
 
 // ───── 요청 시작/갱신 ─────
@@ -363,16 +432,23 @@ async function startRequest() {
   starting = true;
   clearTimeout(doneTimer);
   if (rid && state && state.status === 'pending') {
-    try { await fetch('/ma/trial/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid, pcKey }) }); } catch (_) {}
+    try { await fetch(runApi.cancel, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid, pcKey }) }); } catch (_) {}
   }
   archiveLog();
+  rid = pcKey = phoneUrl = null;
+  sessionStorage.removeItem(STORE_KEY);
+  document.getElementById('doneView').style.display = 'none';
+  document.getElementById('mainGrid').style.display = '';
+  // admin(보안): 등록된 승인자가 없으면 요청을 만들지 않고 안내만
+  if (isAdmin() && adminLoaded && approverCount === 0) { starting = false; renderNoApprovers(); return; }
+  runApi = API();
   try {
-    const res = await fetch('/ma/trial/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ required }) });
+    const res = await fetch(runApi.req, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ required: effRequired() }) });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || res.status);
     rid = d.rid; pcKey = d.pcKey; phoneUrl = d.phoneUrl; state = d.state; seenLogAt = Date.now();
-    sessionStorage.setItem(STORE_KEY, JSON.stringify({ rid, pcKey, phoneUrl }));
-    socket.emit('tr-join-pc', { rid, pcKey });
+    sessionStorage.setItem(STORE_KEY, JSON.stringify({ rid, pcKey, phoneUrl, acct }));
+    socket.emit(runApi.join, { rid, pcKey });
     document.getElementById('doneView').style.display = 'none';
     document.getElementById('mainGrid').style.display = '';
     renderQr(); resetPad(); render();
@@ -397,6 +473,58 @@ document.querySelectorAll('#reqBtns .acct-btn').forEach(b => {
   };
 });
 document.getElementById('btnRenew').onclick = () => startRequest();
+// 계정 전환: demo-user = 체험, admin = 보안 (같은 첫 화면에서 바뀜)
+document.querySelectorAll('[data-acct]').forEach(b => {
+  b.onclick = () => {
+    const a = b.dataset.acct;
+    if (a === acct) return;
+    acct = a; localStorage.setItem('vtk-d2-acct', a);
+    applyLanguage(); startRequest();
+  };
+});
+function renderNoApprovers() {
+  state = null;
+  document.getElementById('mainGrid').classList.add('qr-only');
+  document.getElementById('stage2').style.display = 'none';
+  document.getElementById('qrBox').innerHTML = '<div class="no-ap">' + t('noApprovers') + '</div>';
+  document.getElementById('qrBox').classList.remove('dim');
+  document.getElementById('matchCard').style.display = 'none';
+  document.getElementById('slots').innerHTML = '';
+  document.getElementById('reqText').textContent = '—';
+  document.getElementById('reqHint').textContent = t('reqHintAdmin')(1);
+  applyLanguage();
+}
+// 승인자 등록 QR (admin)
+let enrollTimer = null;
+document.getElementById('btnEnrollQr').onclick = async () => {
+  if (!isAdmin()) return;
+  const d = await (await fetch('/ma/admin/enroll-qr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+  const u = new URL(d.url); u.searchParams.set('lang', LANG);
+  const box = document.getElementById('enrollQr');
+  const c = document.createElement('canvas');
+  QRCode.toCanvas(c, u.toString(), { width: 440, margin: 2, color: { dark: '#1E2761', light: '#ffffff' } }, () => {
+    c.style.cssText = 'display:block;border-radius:8px;width:220px;height:220px;';
+    box.innerHTML = ''; box.appendChild(c);
+  });
+  document.getElementById('enrollCount').textContent = t('enrollCount')(approverCount);
+  document.getElementById('enrollModal').style.display = '';
+  clearInterval(enrollTimer);
+  const tk = () => { const rem = d.expiresAt - Date.now(); document.getElementById('enrollTtl').textContent = t('enrollTtl')(fmtMMSS(rem)); if (rem <= 0) closeEnroll(); };
+  tk(); enrollTimer = setInterval(tk, 1000);
+};
+function closeEnroll() { clearInterval(enrollTimer); document.getElementById('enrollModal').style.display = 'none'; }
+document.getElementById('enrollClose').onclick = closeEnroll;
+document.getElementById('btnAdmin').onclick = () => { if (isAdmin()) window.open('/admin?lang=' + LANG, '_blank'); };
+// 등록 승인자 수(관리 상태) 실시간 반영
+socket.on('ma-admin', (a) => {
+  const before = approverCount;
+  approverCount = (a.approvers || []).length; adminLoaded = true;
+  const em = document.getElementById('enrollCount'); if (em) em.textContent = t('enrollCount')(approverCount);
+  if (isAdmin() && !rid && approverCount > 0 && before === 0 && !starting) { startRequest(); return; }
+  // 승인자가 늘거나 줄어 필요 인원이 달라지면, 아직 아무도 승인하지 않은 요청은 새로 만듦
+  if (isAdmin() && rid && state && state.status === 'pending' && !state.approved && !state.current && effRequired() !== state.required && !starting) { startRequest(); return; }
+  applyLanguage();
+});
 
 function renderQr() {
   const box = document.getElementById('qrBox');
@@ -414,9 +542,9 @@ function renderQr() {
 function render() {
   if (!state) return;
   const s = Object.assign({}, state, { amount: dispAmount(state.amount), payee: dispPayee(state.payee) });
-  document.getElementById('acctStatus').textContent = t('acctStatus')(state.approved, state.required);
+  document.getElementById('acctStatus').textContent = isAdmin() ? t('acctStatusAdmin')(approverCount, state.approved, state.required) : t('acctStatus')(state.approved, state.required);
   document.getElementById('reqText').textContent = t('reqText')(s);
-  document.getElementById('reqHint').textContent = t('reqHint')(state.required);
+  document.getElementById('reqHint').textContent = t(isAdmin() ? 'reqHintAdmin' : 'reqHint')(state.required);
   // 참여자 자리(승인 완료 / 입력 중 / 빈자리)
   const approved = state.approvers.filter(a => a.state === 'approved');
   let html = '';
@@ -424,18 +552,19 @@ function render() {
     const a = approved[k];
     if (a) html += '<span class="slot approved">✓ ' + esc(dispName(a.name)) + '</span>';
     else if (k === approved.length && state.current) html += '<span class="slot current">▶ ' + esc(dispName(state.current.name)) + '</span>';
-    else html += '<span class="slot">○ ' + esc(t('slot')(k + 1)) + '</span>';
+    else html += '<span class="slot">○ ' + esc(t(isAdmin() ? 'slotA' : 'slot')(k + 1)) + '</span>';
   }
   document.getElementById('slots').innerHTML = html;
-  if (state.status === 'done') { renderDone(); return; }
+  if (state.status === 'done' || state.status === 'rejected') { renderDone(); return; }
   const cur = state.current;
   // 확인 번호 카드: 대기 중엔 두 자리 번호 + 요청 남은 시간, 입력 중엔 '참여자 N 입력 중' + 1분 카운트다운
   const mc = document.getElementById('matchCard');
   mc.style.display = '';
-  if (cur) mc.innerHTML = '<div class="mc-busy">' + t('mcBusy')(esc(dispName(cur.name))) + '</div><div class="mc-time">⏱ ' + t('mcTurnTime') + ' <b id="mcTimeVal"></b></div>';
+  if (isAdmin() && state.code) mc.innerHTML = '<div class="mc-num" id="mcNum">' + state.code + '</div>' + (cur ? '<div class="mc-time">' + esc(t('mcBusyLine')(dispName(cur.name))) + ' <b id="mcTimeVal"></b></div>' : '<div class="mc-time">⏱ ' + t('mcTime') + ' <b id="mcTimeVal"></b></div>');
+  else if (cur) mc.innerHTML = '<div class="mc-busy">' + t('mcBusy')(esc(dispName(cur.name))) + '</div><div class="mc-time">⏱ ' + t('mcTurnTime') + ' <b id="mcTimeVal"></b></div>';
   else if (state.code) mc.innerHTML = '<div class="mc-num" id="mcNum">' + state.code + '</div><div class="mc-time">⏱ ' + t('mcTime') + ' <b id="mcTimeVal"></b></div>';
   else mc.style.display = 'none';
-  document.getElementById('qrBox').classList.toggle('dim', !!cur);
+  document.getElementById('qrBox').classList.toggle('dim', !!cur && !isAdmin());
   // VIK 입력판은 누군가의 차례일 때만 (데모 1처럼 QR 옆에 나타남)
   document.getElementById('mainGrid').classList.toggle('qr-only', !cur);
   document.getElementById('stage2').style.display = cur ? '' : 'none';
@@ -454,7 +583,9 @@ function renderDone() {
   const names = state.approvers.filter(a => a.state === 'approved').map(a => esc(dispName(a.name)) + ' ' + fmtTime(a.at)).join(', ');
   if (!v.dataset.rid || v.dataset.rid !== state.rid) { v.dataset.rid = state.rid; v.dataset.left = '8'; }
   const draw = () => {
-    v.innerHTML = '<div class="auth-screen"><div class="auth-banner ok">' + esc(t('doneBanner')(state.approved, state.required)) + '<small>' + esc(t('doneSub')(s)) + '</small></div>' +
+    const rej = state.status === 'rejected';
+    const by = rej ? (state.approvers.find(a => a.state === 'rejected') || {}).name : '';
+    v.innerHTML = '<div class="auth-screen"><div class="auth-banner ' + (rej ? 'ng' : 'ok') + '">' + esc(rej ? t('doneRejected')(by) : t('doneBanner')(state.approved, state.required)) + '<small>' + esc(t('doneSub')(s)) + '</small></div>' +
       '<div class="auth-list">' + t('doneList')(names) + '</div><div class="auth-next">' + esc(t('doneNext')(v.dataset.left)) + '</div>' +
       '<button class="mini-btn" type="button" id="btnDoneNew">' + esc(t('btnRenew')) + '</button></div>';
     document.getElementById('btnDoneNew').onclick = () => startRequest();
@@ -518,7 +649,7 @@ async function submit() {
   const who = state.current && state.current.name;
   const before = state.approved, req = state.required;
   try {
-    const d = await (await fetch('/ma/trial/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid, pcKey, cSequence: userInput }) })).json();
+    const d = await (await fetch(runApi.submit, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid, pcKey, cSequence: userInput }) })).json();
     const n = dispName(d.name || who);
     if (d.ok) showAlert('alert1', 'ok', t('flashOk')(n, Math.min(before + 1, req), req));
     else if (d.blocked) showAlert('alert1', 'lock', t('flashBlocked')(n));
@@ -567,26 +698,29 @@ socket.on('ma-state', (s) => {
   if (document.getElementById('logModal').style.display !== 'none') renderLogList();
 });
 socket.on('ma-pad-reset', () => resetPad());
-socket.on('connect', () => { if (rid && pcKey) socket.emit('tr-join-pc', { rid, pcKey }); });
+socket.on('connect', () => { socket.emit('ma-join-admin'); if (rid && pcKey) socket.emit(runApi.join, { rid, pcKey }); });
 
 // 새로고침해도 진행 중 요청을 이어서 표시, 없으면 바로 새 요청(데모 1처럼 첫 화면에 QR)
 (async function init() {
   applyLanguage();
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null');
-    if (saved && saved.rid) {
-      const r = await fetch('/ma/trial/request/' + saved.rid);
+    if (saved && saved.rid && (saved.acct || 'demo-user') === acct) {
+      runApi = API();
+      const r = await fetch(runApi.get + saved.rid + '?k=' + encodeURIComponent(saved.pcKey || ''));
       if (r.ok) {
         const s = await r.json();
         if (s.status === 'pending' && [1, 2, 3].includes(s.required)) {
           rid = saved.rid; pcKey = saved.pcKey; phoneUrl = saved.phoneUrl; state = s; required = s.required; seenLogAt = Date.now();
-          socket.emit('tr-join-pc', { rid, pcKey });
+          socket.emit(runApi.join, { rid, pcKey });
           applyLanguage(); renderQr(); resetPad(); render(); return;
         }
       }
       sessionStorage.removeItem(STORE_KEY);
     }
   } catch (_) {}
+  try { const a = await (await fetch('/ma/admin/state')).json(); approverCount = (a.approvers || []).length; adminLoaded = true; } catch (_) {}
+  applyLanguage();
   startRequest();
 })();
 </script>

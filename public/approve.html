@@ -435,7 +435,7 @@ function renderState() {
   document.getElementById('padNote').innerHTML = cur ? t('padNoteOn')(curName) : t(trial ? 'padNoteOffTrial' : 'padNoteOff');
   document.getElementById('qrCap').innerHTML = t(trial ? 'qrCapTrial' : 'qrCapSecure');
   document.getElementById('qrTitle').textContent = t(trial ? 'qrTitleTrial' : 'qrTitle');
-  document.getElementById('codeBox').innerHTML = !trial ? '' : (state.code ? '<div class="lbl">' + t('codeLbl') + '</div><div class="num">' + state.code + '</div>' : (cur ? '<div class="busy">' + esc(t('codeBusy')(dispName(cur.name))) + '</div>' : ''));
+  document.getElementById('codeBox').innerHTML = !trial ? (state.code ? '<div class="lbl">' + t('codeLbl') + '</div><div class="num">' + state.code + '</div>' : '') : (state.code ? '<div class="lbl">' + t('codeLbl') + '</div><div class="num">' + state.code + '</div>' : (cur ? '<div class="busy">' + esc(t('codeBusy')(dispName(cur.name))) + '</div>' : ''));
   document.getElementById('padA').classList.toggle('off', !cur);
   document.getElementById('turnTtl').style.display = cur ? '' : 'none';
   document.getElementById('countText').innerHTML = state.approved + ' <small>/</small> ' + state.required;
@@ -506,7 +506,7 @@ socket.on('connect', () => { if (rid && pcKey) socket.emit(API().join, { rid, pc
     const saved = JSON.parse(sessionStorage.getItem('vtk-ma-pc') || 'null');
     if (saved && saved.rid) {
       runMode = saved.mode || 'secure'; formMode = runMode;
-      const r = await fetch(API().get + saved.rid);
+      const r = await fetch(API().get + saved.rid + '?k=' + encodeURIComponent(saved.pcKey || ''));
       if (r.ok) {
         const s = await r.json();
         if (s.status === 'pending') { rid = saved.rid; pcKey = saved.pcKey; phoneUrl = saved.phoneUrl; state = s; socket.emit(API().join, { rid, pcKey }); showRun(); return; }

@@ -37,10 +37,10 @@
   .btn:disabled { opacity: .5; }
   .pad-note { font-size: 14px; color: #334155; text-align: center; line-height: 1.6; margin: 2px auto 10px; max-width: 320px; }
   .pad-note b { color: var(--amber-txt); }
-  .pad-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 320px; margin: 6px auto 2px; }
-  .b-cell { aspect-ratio: 1; background: #C4E0F5; border: 2px solid #A6D2F0; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: bold; color: var(--navy); }
+  .pad-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 2px; }
+  .b-cell { aspect-ratio: 1; background: #C4E0F5; border: 2px solid #A6D2F0; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: bold; color: var(--navy); }
   .b-cell.empty { background: #F1F5F9; border: 2px dashed #E2E8F0; }
-  .ttl { display: block; width: max-content; max-width: 100%; margin: 14px auto 2px; font-size: 16px; font-weight: bold; color: #475569; background: #E5E7EB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 6px 14px; }
+  .ttl { display: block; width: max-content; max-width: 100%; margin: 14px auto 2px; font-size: 17px; font-weight: bold; color: #475569; background: #E5E7EB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 7px 16px; letter-spacing: .3px; }
   .ttl.ending { color: var(--red); background: var(--red-bg); border-color: rgba(153,27,27,.4); }
   .msg { text-align: center; padding: 26px 10px; }
   .msg .ic { font-size: 46px; margin-bottom: 10px; }
@@ -54,12 +54,32 @@
   .demo-pin { text-align: center; font-size: 15px; color: #64748B; margin-top: 10px; }
   .demo-pin b { color: #B07C3A; letter-spacing: 2px; }
   .fails { text-align: center; font-size: 13px; color: var(--red); margin-top: 6px; }
+  /* 데모 1 휴대폰 세션 확인 화면과 같은 모양 */
+  .login-req { padding: 6px 2px 4px; }
+  .lr-title { text-align: center; color: var(--navy); font-size: 18px; margin-bottom: 16px; letter-spacing: .5px; }
+  .lr-rows { background: rgba(0,0,0,0.03); border: 1px solid #E2E8F0; border-radius: 10px; padding: 2px 14px; margin-bottom: 14px; }
+  .lr-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 0; border-bottom: 1px solid #EDF0F4; font-size: 14px; }
+  .lr-row:last-child { border-bottom: none; }
+  .lr-k { color: var(--text-muted); flex: 0 0 auto; }
+  .lr-v { color: #1F2937; font-weight: bold; text-align: right; word-break: break-word; }
+  .lr-warn { background: var(--red-bg); color: var(--red); border: 1px solid rgba(153,27,27,.3); border-radius: 10px; padding: 12px 14px; font-size: 18px; font-weight: bold; text-align: center; line-height: 1.5; margin-bottom: 16px; }
+  .match-body { text-align: center; color: var(--text-muted); font-size: 15px; line-height: 1.6; margin-bottom: 18px; }
+  .match-grid { display: flex; gap: 12px; justify-content: center; margin-bottom: 16px; }
+  .match-btn { flex: 1; max-width: 110px; padding: 22px 6px; font-size: 34px; font-weight: 800; letter-spacing: 2px; color: var(--navy); background: #EEF2FF; border: 2px solid #C7D2FE; border-radius: 14px; cursor: pointer; font-family: inherit; transition: transform .08s; }
+  .match-btn:active { transform: scale(0.96); }
+  .match-btn:disabled { opacity: .5; }
+  .match-err { background: var(--red-bg); color: var(--red); border: 1px solid rgba(153,27,27,.3); border-radius: 10px; padding: 11px 14px; font-size: 14px; font-weight: bold; text-align: center; line-height: 1.5; margin-bottom: 14px; }
+  .qr-ttl-static { display: block; width: max-content; max-width: 100%; margin: 14px auto 2px; font-size: 17px; font-weight: bold; color: #475569; background: #E5E7EB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 7px 16px; letter-spacing: .3px; text-align: center; }
+  .demo-hint { text-align: center; color: var(--navy); font-size: 17px; margin: 2px 0 10px; }
+  .demo-hint b { font-size: 22px; letter-spacing: 3px; margin-left: 4px; }
+  .lang-switch .hub-btn { margin-left: 8px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 11px; border-color: var(--amber); color: var(--amber-txt); }
+  .lang-switch .hub-btn svg { display: block; }
 </style>
 </head>
 <body>
 <div class="phone-frame">
   <div class="header">
-    <div class="lang-switch"><button id="langKo" class="on">KO</button><button id="langEn">EN</button></div>
+    <div class="lang-switch"><button id="langKo" class="on">KO</button><button id="langEn">EN</button><button id="btnHome" class="hub-btn" title="홈" aria-label="홈"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button></div>
     <div class="who" id="who"></div>
   </div>
   <div id="content"><div class="loading"><div class="spinner"></div><p id="loadingText">서버에 연결 중...</p></div></div>
@@ -85,6 +105,11 @@ const I18N = {
     progress: (a, r) => a + ' / ' + r + '명 승인' + (r === 1 ? ' (위임 승인)' : ''),
     checkWarn: '요청 내용이 맞는지 확인한 뒤 승인하세요.',
     btnReject: '반려', btnProceed: '승인 진행',
+    matchTitle: '세션 확인 — 번호 선택', matchBody: 'PC 화면에 표시된 번호를 아래에서 선택하세요.', matchWarn: 'PC 화면의 번호와 다르면<br>진행하지 마세요.',
+    miTime: '일시', miDevice: '기기', miIp: 'IP', kReq: '승인 요청', reqVal: (s) => s.amount + ' → ' + s.payee,
+    mismatch: '번호가 일치하지 않습니다. PC 화면의 번호를 다시 확인하세요.',
+    oneTime: (m) => '🔒 1회용 · 입력 시간 ' + m, expTtl: (m) => '🔒 1회용 · ' + m + ' 후 만료', demoNo: '체험용 PIN',
+    guideTitle: 'QR 코드를 스캔하세요', guideMsg: '휴대폰 카메라로 PC 화면의 QR 코드를 촬영하세요.',
     waitTitle: '다음 차례입니다', waitMsg: (p) => '앞 승인자가 PC에서 입력하고 있습니다.' + (p > 1 ? '<br>대기 순서: ' + p + '번째' : '') + '<br>차례가 되면 숫자판이 자동으로 나타납니다.',
     padNote: 'PC 입력판에서 PIN 숫자의 <b>위치</b>를 순서대로 누르세요.<br>이 숫자판은 지금 차례인 나에게만 보입니다.',
     demoPin: '체험용 PIN <b>1357</b>', turnTtl: (m) => '입력 제한 ' + m, failsLeft: (f, m) => 'PIN 불일치 ' + f + '회 (최대 ' + m + '회)',
@@ -110,6 +135,11 @@ const I18N = {
     progress: (a, r) => a + ' / ' + r + ' approved' + (r === 1 ? ' (delegated)' : ''),
     checkWarn: 'Check the request details before approving.',
     btnReject: 'Reject', btnProceed: 'Proceed',
+    matchTitle: 'Session check — pick the number', matchBody: 'Tap the number shown on your PC screen.', matchWarn: 'If the number differs,<br>do not proceed.',
+    miTime: 'Date', miDevice: 'Device', miIp: 'IP', kReq: 'Request', reqVal: (s) => s.amount + ' → ' + s.payee,
+    mismatch: 'Number does not match. Re-check the number on your PC screen.',
+    oneTime: (m) => '🔒 One-time · input time ' + m, expTtl: (m) => '🔒 One-time · expires in ' + m, demoNo: 'Demo PIN',
+    guideTitle: 'Scan the QR code', guideMsg: 'Scan the QR code on the PC screen with your phone camera.',
     waitTitle: 'You are next', waitMsg: (p) => 'Another approver is entering on the PC.' + (p > 1 ? '<br>Position in line: ' + p : '') + '<br>Your keypad appears automatically when it is your turn.',
     padNote: 'Tap the <b>positions</b> of your PIN digits on the PC input pad, in order.<br>Only you, the current approver, see this keypad.',
     demoPin: 'Demo PIN <b>1357</b>', turnTtl: (m) => 'Input time left ' + m, failsLeft: (f, m) => 'PIN mismatch ' + f + ' (max ' + m + ')',
@@ -138,7 +168,7 @@ async function post(url, body) { const r = await fetch(url, { method: 'POST', he
 
 let token = localStorage.getItem(TOKEN_KEY);
 let ngUntil = 0;
-let me = null, pt = null, state = null, turn = null, screen = null, endedInfo = null, joinData = null;
+let me = null, pt = null, state = null, turn = null, screen = null, endedInfo = null, joinData = null, candidates = [], matchErr = false;
 const content = () => document.getElementById('content');
 
 // 지금 화면을 다시 그리는 함수(언어 전환 때 사용)
@@ -170,7 +200,7 @@ async function init() {
   let d;
   try { d = await post('/ma/join', { rid: RID, n: NONCE, token }); } catch (e) { return msgScreen('⚠️', t('noReqTitle'), esc(e.message)); }
   if (d.error === 'noRequest') return setScreen('noreq', () => msgScreen('⚠️', t('noReqTitle'), t('noReqMsg')));
-  if (d.error === 'ended') { endedInfo = { status: d.status }; return setScreen('ended', endedScreen); }
+  if (d.error === 'ended') { endedInfo = { status: d.status }; return showEnded(); }
   if (d.error === 'unregistered') return setScreen('denied', () => msgScreen('⛔', t('deniedTitle'), t('deniedMsg')));
   if (d.error === 'revoked') return setScreen('denied', () => msgScreen('⛔', t('deniedTitle'), t('revokedMsg')));
   if (d.webauthn) { me = { name: d.name, mode: 'webauthn' }; renderWho(); joinData = d.webauthn; return setScreen('verify', verifyScreen); }
@@ -201,7 +231,7 @@ async function doVerify() {
   }
 }
 function admitted(d) {
-  pt = d.pt; me = d.approver; state = d.state; saveToken(d.token); renderWho();
+  pt = d.pt; me = d.approver; state = d.state; candidates = d.candidates || []; matchErr = false; saveToken(d.token); renderWho();
   socket.emit('ma-join-phone', { rid: RID, pt });
   if (d.already === 'approved') return setScreen('already', () => msgScreen('✅', t('alreadyTitle'), t('alreadyMsg')));
   if (d.already) { return setScreen('blocked', () => { content().innerHTML = '<div class="banner ng">' + t('blockedBanner') + '</div>'; }); }
@@ -210,38 +240,55 @@ function admitted(d) {
 
 // ───── 승인 내용 확인 ─────
 function confirmScreen() {
-  const s = state;
+  const s = state, info = s.pcInfo || {};
   const time = new Date(s.createdAt).toLocaleString(t('locale'));
-  content().innerHTML = '<h2 class="title">' + t('reqTitle') + '</h2>'
-    + '<div class="rows">'
-    + '<div class="row"><span class="k">' + t('kAccount') + '</span><span class="v">' + esc(s.accountName[LANG]) + '</span></div>'
-    + '<div class="row"><span class="k">' + t('kAmount') + '</span><span class="v big">' + esc(s.amount) + '</span></div>'
-    + '<div class="row"><span class="k">' + t('kPayee') + '</span><span class="v">' + esc(s.payee) + '</span></div>'
-    + '<div class="row"><span class="k">' + t('kTime') + '</span><span class="v">' + esc(time) + '</span></div>'
-    + '<div class="row"><span class="k">' + t('kProgress') + '</span><span class="v">' + t('progress')(s.approved, s.required) + '</span></div>'
-    + '</div><div class="warn">' + t('checkWarn') + '</div>'
-    + '<div class="btns"><button class="btn btn-danger" id="btnReject">' + t('btnReject') + '</button><button class="btn btn-primary" id="btnProceed">' + t('btnProceed') + '</button></div>';
+  content().innerHTML = '<div class="login-req"><h2 class="lr-title">' + t('matchTitle') + '</h2>'
+    + '<div class="lr-rows">'
+    + '<div class="lr-row"><span class="lr-k">' + t('miTime') + '</span><span class="lr-v">' + esc(time) + '</span></div>'
+    + '<div class="lr-row"><span class="lr-k">' + t('miDevice') + '</span><span class="lr-v">' + esc(info.device || '—') + '</span></div>'
+    + '<div class="lr-row"><span class="lr-k">' + t('miIp') + '</span><span class="lr-v">' + esc(info.ip || '—') + '</span></div>'
+    + '<div class="lr-row"><span class="lr-k">' + t('kReq') + '</span><span class="lr-v">' + esc(t('reqVal')(s)) + '</span></div>'
+    + '</div><p class="match-body">' + t('matchBody') + '</p>'
+    + '<div class="match-grid">' + candidates.map(n => '<button class="match-btn" data-n="' + n + '">' + n + '</button>').join('') + '</div>'
+    + (matchErr ? '<div class="match-err">' + t('mismatch') + '</div>' : '')
+    + '<div class="lr-warn">' + t('matchWarn') + '</div>'
+    + '<div class="btns"><button class="btn btn-danger" id="btnReject">' + t('btnReject') + '</button></div></div>'
+    + '<div class="qr-ttl-static">' + esc(t('oneTime')(fmtMMSS(s.turnMs || 90000))) + '</div>';
+  content().querySelectorAll('.match-btn').forEach(b => b.onclick = () => proceed(Number(b.dataset.n)));
   document.getElementById('btnReject').onclick = async () => { await post('/ma/reject', { rid: RID, pt }); };
-  document.getElementById('btnProceed').onclick = proceed;
 }
-async function proceed() {
-  const b = document.getElementById('btnProceed'); if (b) b.disabled = true;
-  const d = await post('/ma/ready', { rid: RID, pt });
+async function proceed(pick) {
+  content().querySelectorAll('.match-btn').forEach(b => b.disabled = true);
+  const d = await post('/ma/ready', { rid: RID, pt, pick: typeof pick === 'number' ? pick : undefined });
+  if (d.mismatch) { matchErr = true; return setScreen('confirm', confirmScreen); }
   if (d.error === 'already') return setScreen('already', () => msgScreen('✅', t('alreadyTitle'), t('alreadyMsg')));
-  if (d.error) { endedInfo = { status: d.status || 'expired' }; return setScreen('ended', endedScreen); }
+  if (d.error) { endedInfo = { status: d.status || 'expired' }; return showEnded(); }
   if (d.turn) { turn = d.turn; setScreen('turn', turnScreen); }
   else { const pos = d.position; setScreen('wait', () => msgScreen('⏳', t('waitTitle'), t('waitMsg')(pos))); }
+}
+// 홈: 차례·대기에서 빠지고 QR 스캔 안내
+document.getElementById('btnHome').onclick = () => {
+  if (pt) post('/ma/leave', { rid: RID, pt }).catch(() => {});
+  turn = null;
+  setScreen('guide', () => msgScreen('📷', t('guideTitle'), t('guideMsg')));
+};
+// 끝난 뒤 5초 지나면 QR 스캔 안내 화면으로
+let guideTimer = null;
+function showEnded() {
+  setScreen('ended', endedScreen);
+  clearTimeout(guideTimer);
+  guideTimer = setTimeout(() => { if (screen === 'ended') setScreen('guide', () => msgScreen('📷', t('guideTitle'), t('guideMsg'))); }, 5000);
 }
 
 // ───── 내 차례: 전용 숫자판(VNK) ─────
 function turnScreen() {
   const cellDigit = new Array(12).fill(null);
   for (let d = 0; d < 10; d++) cellDigit[NUMERIC_INDICES[turn.pi[d]]] = d;
-  let html = (Date.now() < ngUntil ? '<div class="banner ng" style="margin:0 0 12px;font-size:17px;padding:12px">' + t('ngBanner') + '</div>' : '')
-    + '<div class="pad-note">' + t('padNote') + '</div><div class="pad-b">';
+  let html = (me && me.demo ? '<div class="demo-hint">' + t('demoNo') + '<b>1357</b></div>' : '')
+    + (Date.now() < ngUntil ? '<div class="banner ng" style="margin:0 0 10px;font-size:16px;padding:12px">' + t('ngBanner') + '</div>' : '')
+    + '<div class="pad-b">';
   for (let i = 0; i < 12; i++) html += (i === 9 || i === 11) ? '<div class="b-cell empty"></div>' : '<div class="b-cell">' + cellDigit[i] + '</div>';
   html += '</div>';
-  if (me && me.demo) html += '<div class="demo-pin">' + t('demoPin') + '</div>';
   if (turn.fails) html += '<div class="fails">' + t('failsLeft')(turn.fails, turn.maxFails) + '</div>';
   html += '<span class="ttl" id="turnTtl"></span>';
   content().innerHTML = html;
@@ -251,7 +298,7 @@ function tick() {
   const el = document.getElementById('turnTtl');
   if (!el || !turn) return;
   const rem = turn.turnEndsAt - Date.now();
-  el.textContent = t('turnTtl')(fmtMMSS(rem)); el.classList.toggle('ending', rem < 20000);
+  el.textContent = t('expTtl')(fmtMMSS(rem)); el.classList.toggle('ending', rem < 20000);
 }
 setInterval(tick, 1000);
 
@@ -292,9 +339,9 @@ socket.on('ma-turn-timeout', () => {
 });
 socket.on('ma-ended', (d) => {
   endedInfo = d;
-  if (screen === 'ok' && d.status === 'done') { setTimeout(() => setScreen('ended', endedScreen), 1500); return; }
-  if (screen === 'denied' || screen === 'already' || screen === 'noreq') return;
-  setScreen('ended', endedScreen);
+  if (screen === 'ok' && d.status === 'done') { setTimeout(() => showEnded(), 1500); return; }
+  if (screen === 'denied' || screen === 'already' || screen === 'noreq' || screen === 'guide') return;
+  showEnded();
 });
 socket.on('connect', () => { if (pt) socket.emit('ma-join-phone', { rid: RID, pt }); });
 window.addEventListener('pagehide', () => {

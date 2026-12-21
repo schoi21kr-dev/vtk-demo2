@@ -204,12 +204,14 @@ module.exports = function setupMultiApproval(app, io) {
       required: r.required, approved: approvedCount(r),
       current: r.current ? { id: r.current.approverId, name: r.names[r.current.approverId], fails: r.fails[r.current.approverId] || 0, turnEndsAt: r.current.endsAt } : null,
       approvers: list, createdAt: r.createdAt, expiresAt: r.expiresAt, endedAt: r.endedAt || null,
-      log: r.log.slice(-30)
+      log: r.log.slice(-30), pcInfo: r.pcInfo || null, turnMs: TURN_TTL_MS
     };
   }
+  // PC 화면용 상태: 두 자리 세션 확인 번호 포함(휴대폰에는 보내지 않음)
+  function pcState(r) { return Object.assign(requestState(r), { code: r.status === 'pending' ? r.code : null }); }
   function emitState(r) {
     const s = requestState(r);
-    io.to(`ma-pc-${r.rid}`).emit('ma-state', s);
+    io.to(`ma-pc-${r.rid}`).emit('ma-state', pcState(r));
     io.to(`ma-req-${r.rid}`).emit('ma-state', s);
   }
   function reqLog(r, code, data) {
@@ -288,8 +290,10 @@ module.exports = function setupMultiApproval(app, io) {
       amount, payee, required, status: 'pending',
       createdAt: Date.now(), expiresAt: Date.now() + REQUEST_TTL_MS,
       results: {}, fails: {}, queue: [], current: null, names: {},
-      viewing: new Set(), participants: new Map(), log: []
+      viewing: new Set(), participants: new Map(), log: [], matched: new Set(),
+      pcInfo: { device: parseUA(req.headers['user-agent']), ip: maskIp(clientIpOf(req)) }
     };
+    r.code = genCode(); r.candidates = trialCandidates(r.code);   // 데모 1식 두 자리 세션 확인 번호
     r.expireTimer = setTimeout(() => {
       if (r.status !== 'pending') return;
       reqLog(r, 'expired'); finish(r, 'expired'); emitState(r);
@@ -300,13 +304,13 @@ module.exports = function setupMultiApproval(app, io) {
     addEvent('request-created', { amount, payee, required });
     emitAdmin();
     const base = `${req.protocol}://${req.get('host')}`;
-    res.json({ rid: r.rid, pcKey: r.pcKey, phoneUrl: `${base}/ap.html?r=${r.rid}&n=${r.nonce}`, state: requestState(r) });
+    res.json({ rid: r.rid, pcKey: r.pcKey, phoneUrl: `${base}/ap.html?r=${r.rid}&n=${r.nonce}`, state: pcState(r) });
   });
 
   app.get('/ma/request/:rid', (req, res) => {
     const r = liveRequest(req.params.rid);
     if (!r) return res.status(404).json({ error: 'noRequest' });
-    res.json(requestState(r));
+    res.json(req.query.k && req.query.k === r.pcKey ? pcState(r) : requestState(r));   // 번호는 PC 키가 있을 때만
   });
 
   // PC(VIK)가 좌표열 제출 → 현재 차례 승인자의 π·PIN 참조정보로 검증
@@ -421,7 +425,7 @@ module.exports = function setupMultiApproval(app, io) {
     if (!done) r.viewing.add(ap.id);
     reqLog(r, 'scanned', { name: ap.name });
     emitState(r);
-    return { pt, approver: { id: ap.id, name: ap.name, mode: ap.mode, demo: !!ap.demo }, already: done ? done.status : null, token: sealToken(ap), state: requestState(r) };
+    return { pt, approver: { id: ap.id, name: ap.name, mode: ap.mode, demo: !!ap.demo }, already: done ? done.status : null, token: sealToken(ap), state: requestState(r), candidates: r.candidates, matched: r.matched.has(ap.id) };
   }
   // 3) [승인 진행] → 대기열에 넣고 차례가 되면 전용 π 전달
   app.post('/ma/ready', (req, res) => {
@@ -429,6 +433,11 @@ module.exports = function setupMultiApproval(app, io) {
     const { r, id } = p;
     if (r.status !== 'pending') return res.json({ error: 'ended', status: r.status });
     if (r.results[id]) return res.json({ error: 'already', status: r.results[id].status });
+    // 세션 확인 번호(한 번 맞히면 이 요청에서는 다시 묻지 않음)
+    if (!r.matched.has(id)) {
+      if (Number((req.body || {}).pick) !== r.code) { reqLog(r, 'mismatch', { name: r.names[id] }); emitState(r); return res.json({ ok: false, mismatch: true }); }
+      r.matched.add(id); reqLog(r, 'matched', { name: r.names[id] });
+    }
     r.viewing.delete(id);
     if (!(r.current && r.current.approverId === id) && !r.queue.includes(id)) r.queue.push(id);
     advance(r);
@@ -647,7 +656,8 @@ module.exports = function setupMultiApproval(app, io) {
   app.get('/ma/trial/request/:rid', (req, res) => {
     const r = trialLive(req.params.rid);
     if (!r) return res.status(404).json({ error: 'noRequest' });
-    res.json(Object.assign(trialState(r), { code: r.status === 'pending' && !r.current ? r.code : null }));
+    const isPc = req.query.k && req.query.k === r.pcKey;   // 번호는 PC 키가 있을 때만
+    res.json(Object.assign(trialState(r), { code: isPc && r.status === 'pending' && !r.current ? r.code : null }));
   });
   // 휴대폰 참여: 차례가 비어 있으면 확인 번호 후보 3개를 준다
   app.post('/ma/trial/join', (req, res) => {
@@ -745,7 +755,7 @@ module.exports = function setupMultiApproval(app, io) {
   io.on('connection', (socket) => {
     socket.on('ma-join-pc', ({ rid, pcKey }) => {
       const r = requests.get(rid);
-      if (r && pcKey === r.pcKey) { socket.join(`ma-pc-${rid}`); socket.emit('ma-state', requestState(r)); }
+      if (r && pcKey === r.pcKey) { socket.join(`ma-pc-${rid}`); socket.emit('ma-state', pcState(r)); }
     });
     socket.on('ma-join-phone', ({ rid, pt }) => {
       const r = requests.get(rid);
