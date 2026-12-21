@@ -81,6 +81,13 @@
   .match-err { background: var(--red-bg); color: var(--red); border: 1px solid rgba(153,27,27,.3); border-radius: 10px; padding: 11px 14px; font-size: 14px; font-weight: bold; text-align: center; line-height: 1.5; margin-bottom: 14px; }
   .hint { text-align: center; font-size: 17px; color: #64748B; margin-top: 12px; }
   .hint b { color: #B07C3A; letter-spacing: 3px; font-size: 20px; }
+  /* 카메라 스캔(데모 1 휴대폰과 같은 방식) */
+  .cam-wrap { position: relative; width: 100%; max-width: 360px; margin: 10px auto; aspect-ratio: 3/4; background: #000; border-radius: 14px; overflow: hidden; }
+  .cam-wrap video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .cam-frame { width: 62%; aspect-ratio: 1; border: 3px solid rgba(255,255,255,.9); border-radius: 16px; }
+  .cam-hint { margin-top: 18px; color: #fff; font-size: 16px; font-weight: bold; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+  .guide-btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border: none; border-radius: 12px; background: var(--amber); color: var(--navy-dark); font-size: 16px; font-weight: bold; cursor: pointer; font-family: inherit; }
 </style>
 
 </head>
@@ -94,6 +101,7 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="jsQR.min.js"></script>
 <script>
 // 체험 모드 다중 승인 — 참여자 휴대폰 (등록 없이 · 두 자리 세션 확인 번호)
 const socket = io();
@@ -113,7 +121,8 @@ const I18N = {
     btnCancel: '취소', pwNotice: '현재 임시번호는 <b>****</b>로 설정되어 있습니다.', oneTime: (m) => '🔒 1회용 · 입력 시간 ' + m,
     tempNo: '임시번호', expTtl: (m) => '🔒 1회용 · ' + m + ' 후 만료',
     cancelTitle: '참여를 취소했습니다', cancelMsg: '다시 참여하려면 아래 버튼을 누르거나 PC 화면의 QR을 다시 스캔하세요.',
-    guideMsg: '휴대폰 카메라로 PC 화면의 새 QR 코드를 촬영하세요.',
+    guideMsg: '아래 버튼을 누르고 PC 화면의 QR 코드를 비추세요.',
+    camBtn: '카메라로 스캔', camHint: 'QR 코드를 비추세요', camFail: '카메라를 사용할 수 없습니다. 휴대폰 카메라 앱으로 PC 화면의 QR 코드를 스캔해 주세요.',
     homeTitle: 'QR 코드를 스캔하세요', homeMsg: '휴대폰 카메라로 PC 화면의 QR 코드를 촬영하면 다시 참여할 수 있습니다.', mismatch: '번호가 일치하지 않습니다. PC 화면의 번호를 다시 확인하세요.',
     waitTitle: '다른 참여자가 입력 중입니다', waitMsg: '앞 참여자의 승인이 끝나면 번호 선택 화면이 자동으로 나타납니다.<br>PC 화면에 새 확인 번호가 뜰 때까지 기다려 주세요.',
     padNote: 'PC 입력판에서 임시번호 숫자의 <b>위치</b>를 순서대로 누르세요.<br>이 숫자판은 지금 차례인 나에게만 보입니다.',
@@ -134,7 +143,8 @@ const I18N = {
     btnCancel: 'Cancel', pwNotice: 'The temporary PIN is set to <b>****</b>.', oneTime: (m) => '🔒 One-time · input time ' + m,
     tempNo: 'Temp No.', expTtl: (m) => '🔒 One-time · expires in ' + m,
     cancelTitle: 'You left this approval', cancelMsg: 'To join again, tap below or scan the QR on the PC screen again.',
-    guideMsg: 'Scan the new QR code on the PC screen with your phone camera.',
+    guideMsg: 'Tap the button below and point the camera at the QR code on the PC screen.',
+    camBtn: 'Scan with camera', camHint: 'Point the camera at the QR code', camFail: 'Camera unavailable. Scan the QR code on the PC screen with your phone\'s camera app.',
     homeTitle: 'Scan the QR code', homeMsg: 'Scan the QR code on the PC screen with your phone camera to join again.', mismatch: 'The number does not match. Check the PC screen again.',
     waitTitle: 'Another participant is entering', waitMsg: 'The number screen appears automatically when the previous participant finishes.<br>Wait for a new code on the PC screen.',
     padNote: 'Tap the <b>positions</b> of the temporary PIN digits on the PC input pad, in order.<br>Only you, the current participant, see this keypad.',
@@ -216,7 +226,7 @@ function cancelJoin() { retryScreen('cancelled', '↩️', t('cancelTitle'), t('
 document.getElementById('btnHome').onclick = () => {
   if (screen === 'turn') post('/ma/trial/leave').catch(() => {});
   turn = null;
-  retryScreen('home', '📷', t('homeTitle'), t('homeMsg'));
+  showGuide();
 };
 async function pick(n) {
   content().querySelectorAll('.match-btn').forEach(b => b.disabled = true);
@@ -248,17 +258,67 @@ function tick() {
 setInterval(tick, 1000);
 // 끝난 뒤 5초 지나면 데모 1처럼 'QR 스캔' 안내 화면으로
 let guideTimer = null;
+const GUIDE_DELAY_MS = 3000;   // 승인 완료·최종 승인 화면을 3초 보여 준 뒤 스캔 안내로
+function showGuide() {
+  clearTimeout(guideTimer); stopCamera();
+  setScreen('guide', () => {
+    msgScreen('📷', t('homeTitle'), t('guideMsg'), '<button class="guide-btn" id="btnCam">📷 ' + t('camBtn') + '</button>');
+    document.getElementById('btnCam').onclick = startCameraScan;
+  });
+}
 function showEnded() {
   setScreen('ended', endedScreen);
   clearTimeout(guideTimer);
-  guideTimer = setTimeout(() => { if (screen === 'ended') setScreen('guide', () => msgScreen('📷', t('homeTitle'), t('guideMsg'))); }, 5000);
+  guideTimer = setTimeout(() => { if (screen === 'ended') showGuide(); }, GUIDE_DELAY_MS);
+}
+// 카메라로 PC의 새 QR을 찍으면 그 주소(체험·보안 승인 화면)로 바로 이동
+let camStream = null, camRAF = null, camOn = false;
+async function startCameraScan() {
+  screen = 'camera'; redraw = () => {};
+  content().innerHTML = '<div class="cam-wrap"><video id="camVideo" playsinline muted></video><div class="cam-overlay"><div class="cam-frame"></div><div class="cam-hint">' + t('camHint') + '</div></div></div>';
+  const video = document.getElementById('camVideo');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    video.srcObject = camStream; await video.play(); camOn = true;
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const tick = () => {
+      if (!camOn) return;
+      if (video.readyState >= 2 && window.jsQR && video.videoWidth) {
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+        if (code && code.data) {
+          try {
+            const u = new URL(code.data);
+            if (u.origin === location.origin && /^\/(tr|ap)\.html$/.test(u.pathname)) { stopCamera(); location.href = u.toString(); return; }
+          } catch (_) {}
+        }
+      }
+      camRAF = requestAnimationFrame(tick);
+    };
+    camRAF = requestAnimationFrame(tick);
+  } catch (e) {
+    stopCamera();
+    setScreen('camfail', () => msgScreen('📷', t('homeTitle'), t('camFail')));
+  }
+}
+function stopCamera() {
+  camOn = false;
+  if (camRAF) { cancelAnimationFrame(camRAF); camRAF = null; }
+  if (camStream) { camStream.getTracks().forEach(tr => tr.stop()); camStream = null; }
 }
 function endedScreen() { content().innerHTML = '<div class="banner ' + (endedStatus === 'done' ? 'ok' : 'ng') + '">' + (t('ended')[endedStatus] || '') + '</div>'; }
 
 socket.on('tr-state', (s) => { state = s; if (screen === 'match') matchScreen(); });
 socket.on('tr-free', () => { if (screen === 'wait' || screen === 'match') join(); });
 socket.on('tr-result', (d) => {
-  if (d.ok) { turn = null; return setScreen('ok', () => { content().innerHTML = '<div class="banner ok">' + t('okBanner') + '</div>'; }); }
+  if (d.ok) {
+    turn = null;
+    setScreen('ok', () => { content().innerHTML = '<div class="banner ok">' + t('okBanner') + '</div>'; });
+    clearTimeout(guideTimer); guideTimer = setTimeout(() => { if (screen === 'ok') showGuide(); }, GUIDE_DELAY_MS);
+    return;
+  }
   if (d.blocked) { turn = null; return setScreen('blocked', () => { content().innerHTML = '<div class="banner ng">' + t('blockedBanner') + '</div>'; }); }
   if (d.turn) { turn = d.turn; ngUntil = Date.now() + 2500; setScreen('turn', turnScreen); setTimeout(() => { if (screen === 'turn') turnScreen(); }, 2600); }
 });
@@ -271,8 +331,7 @@ socket.on('tr-timeout', () => {
 });
 socket.on('tr-ended', (d) => {
   endedStatus = d.status;
-  if (screen === 'already' || screen === 'noreq' || screen === 'guide') return;
-  if (screen === 'ok') { setTimeout(() => showEnded(), 1500); return; }
+  if (screen === 'already' || screen === 'noreq' || screen === 'guide' || screen === 'camera' || screen === 'camfail') return;
   showEnded();
 });
 function joinRoom() { socket.emit('tr-join-phone', { rid: RID, n: NONCE, did: DID }); }
