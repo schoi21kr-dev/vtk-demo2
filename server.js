@@ -342,6 +342,10 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000);
 
+// 다자 승인(위임 승인 · 다중 순차 승인) 확장 — /approve(PC), /admin(관리), /ap.html·/enroll.html(휴대폰)
+// 기존 데모 2 흐름(/, /hub, /m.html)과 주소·소켓 이벤트가 겹치지 않음
+require('./multi-approval')(app, io);
+
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`\n╔═══════════════════════════════════════════╗`);

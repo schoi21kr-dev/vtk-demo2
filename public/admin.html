@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VTK 데모 2 · 다중 승인 관리</title>
+<style>
+  :root {
+    --navy: #1E2761; --navy-dark: #0F1838; --amber: #D4A574; --amber-bright: #E8B97D; --amber-light: #FAEEDA; --amber-txt: #92400E;
+    --ice: #F0F4FA; --text-dark: #1F2937; --text-mid: #475569; --text-muted: #64748B; --border: #E2E8F0;
+    --green: #166534; --green-bg: #DCFCE7; --red: #991B1B; --red-bg: #FEE2E2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: linear-gradient(135deg, var(--ice) 0%, #fff 100%); color: var(--text-dark); min-height: 100vh; padding: 20px; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .header { background: var(--navy); color: #fff; padding: 18px 28px; border-radius: 12px; max-width: 620px; margin: 0 auto 16px; display: flex; justify-content: center; align-items: center; gap: 18px; }
+  .header h1 { font-size: 20px; letter-spacing: .5px; }
+  .lang-switch { display: flex; gap: 4px; align-items: center; }
+  .lang-switch button, .lang-switch a { padding: 5px 12px; border: 1px solid rgba(255,255,255,0.35); background: transparent; color: #fff; border-radius: 6px; font-size: 14.4px; font-weight: bold; cursor: pointer; font-family: inherit; letter-spacing: 1px; text-decoration: none; }
+  .lang-switch button.on { background: var(--amber); border-color: var(--amber); color: var(--navy); }
+  .lang-switch .go { margin-left: 6px; border-color: var(--amber); color: var(--amber); letter-spacing: 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .panel { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid var(--border); margin-bottom: 14px; }
+  .panel h2 { font-size: 17px; color: var(--navy); margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid var(--ice); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .btn { border: none; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; padding: 9px 16px; }
+  .btn-amber { background: var(--amber); color: var(--navy-dark); }
+  .btn-ghost { background: #EEF2F7; color: var(--navy); border: 1px solid #CBD5E1; }
+  .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid rgba(153,27,27,.3); }
+  .btn-danger.armed { background: var(--red); color: #fff; }
+  .btn-sm { padding: 5px 10px; font-size: 12.5px; }
+  .set-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #EDF0F4; font-size: 14px; }
+  .set-row:last-child { border-bottom: none; }
+  .set-row .k { color: var(--text-mid); }
+  .set-row .k small { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+  select { padding: 7px 10px; border: 2px solid var(--amber); border-radius: 8px; font-size: 14px; font-family: inherit; }
+  .seg { display: inline-flex; border: 2px solid var(--amber); border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; background: #fff; padding: 7px 12px; font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; color: var(--text-mid); }
+  .seg button.on { background: var(--amber); color: var(--navy-dark); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--text-muted); font-size: 12px; font-weight: normal; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+  td { padding: 9px 4px; border-bottom: 1px solid #EDF0F4; vertical-align: middle; }
+  td.name { font-weight: bold; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: bold; padding: 2px 8px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; }
+  .tag.simple { background: #F1F5F9; color: #475569; }
+  .empty { color: var(--text-muted); font-size: 14px; text-align: center; padding: 16px 0; }
+  .qr-wrap { text-align: center; }
+  .qr-box { background: #fff; padding: 12px; border: 2px solid var(--border); border-radius: 14px; width: fit-content; margin: 6px auto; }
+  .qr-cap { font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-top: 6px; }
+  .ttl { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: bold; color: #475569; background: #E5E7EB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 5px 12px; }
+  .warn { background: var(--amber-light); border: 1px solid rgba(212,165,116,.6); color: var(--amber-txt); border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.6; margin-bottom: 14px; }
+  .hist { list-style: none; font-size: 13.5px; }
+  .hist li { padding: 9px 2px; border-bottom: 1px solid #EDF0F4; line-height: 1.6; }
+  .hist .res { font-weight: bold; }
+  .hist .res.done { color: var(--green); } .hist .res.rejected, .hist .res.expired, .hist .res.cancelled { color: var(--red); }
+  .hist .who { color: var(--text-mid); font-size: 12.5px; }
+  .ev { font-family: 'Consolas', monospace; font-size: 12px; line-height: 1.8; max-height: 220px; overflow-y: auto; background: var(--navy-dark); color: #CBD5E1; border-radius: 10px; padding: 10px 14px; }
+  .ev .t { color: #64748B; }
+  .reset-row { text-align: center; margin-top: 4px; }
+  .reset-row small { display: block; color: var(--text-muted); font-size: 12px; margin-top: 6px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1 id="appTitle">다중 승인 · 관리 화면</h1>
+    <div class="lang-switch"><button id="langKo" class="on">KO</button><button id="langEn">EN</button><a id="goApprove" class="go" href="/approve">승인 화면 →</a></div>
+  </div>
+  <div class="warn" id="persistWarn" style="display:none;"></div>
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <h2><span data-i18n="setTitle">계정 설정</span></h2>
+        <div class="set-row"><span class="k" data-i18n="acct">계정</span><b id="acctName"></b></div>
+        <div class="set-row"><span class="k"><span data-i18n="req">필요 승인 인원</span><small data-i18n="reqSub">1명 = 위임 승인</small></span><select id="selRequired"></select></div>
+        <div class="set-row"><span class="k"><span data-i18n="mode">등록 방식</span><small data-i18n="modeSub">WebAuthn이 안 되는 휴대폰은 간편 등록으로 자동 안내</small></span>
+          <span class="seg"><button id="modeW">WebAuthn</button><button id="modeS" data-i18n="simple">간편 등록</button></span></div>
+      </div>
+      <div class="panel">
+        <h2><span data-i18n="listTitle">승인자 목록</span><button class="btn btn-amber btn-sm" id="btnAdd" data-i18n="btnAdd">승인자 추가</button></h2>
+        <div id="enrollQr" class="qr-wrap" style="display:none;">
+          <div class="qr-box" id="qrBox"></div>
+          <div class="qr-cap" data-i18n="qrCap">참석자가 휴대폰 기본 카메라 앱으로 스캔해 이름(별명)과 PIN을 정합니다.<br>여러 명이 같은 QR로 차례로 등록할 수 있습니다.</div>
+          <span class="ttl" id="qrTtl"></span>
+          <div style="margin-top:10px"><button class="btn btn-ghost btn-sm" id="btnCloseQr" data-i18n="close">닫기</button></div>
+        </div>
+        <table><thead><tr><th data-i18n="thName">이름</th><th data-i18n="thMode">방식</th><th data-i18n="thTime">등록 시각</th><th data-i18n="thPreset">사전 등록</th><th></th></tr></thead><tbody id="apBody"></tbody></table>
+      </div>
+      <div class="panel reset-row">
+        <button class="btn btn-danger" id="btnReset" data-i18n="btnReset">전체 초기화</button>
+        <small data-i18n="resetSub">현장 등록 승인자와 승인 이력을 지웁니다. 사전 등록에 체크한 승인자는 남습니다.</small>
+      </div>
+    </div>
+    <div>
+      <div class="panel"><h2><span data-i18n="histTitle">승인 이력</span></h2><ul class="hist" id="hist"></ul></div>
+      <div class="panel"><h2><span data-i18n="evTitle">운영 기록</span></h2><div class="ev" id="ev"></div></div>
+    </div>
+  </div>
+</div>
+<script src="qrcode.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const I18N = {
+  ko: {
+    appTitle: '다중 승인 · 관리 화면', goApprove: '승인 화면 →', setTitle: '계정 설정', acct: '계정', req: '필요 승인 인원', reqSub: '1명 = 위임 승인',
+    reqOpt: (n) => n === 1 ? '1명 (위임 승인)' : n + '명', mode: '등록 방식', modeSub: 'WebAuthn이 안 되는 휴대폰은 간편 등록으로 자동 안내', simple: '간편 등록',
+    listTitle: '승인자 목록', btnAdd: '승인자 추가', qrCap: '참석자가 휴대폰 기본 카메라 앱으로 스캔해 이름(별명)과 PIN을 정합니다.<br>여러 명이 같은 QR로 차례로 등록할 수 있습니다.',
+    close: '닫기', qrTtl: (m) => '등록 QR 유효 ' + m, thName: '이름', thMode: '방식', thTime: '등록 시각', thPreset: '사전 등록',
+    modeName: { webauthn: 'WebAuthn', simple: '간편' }, del: '삭제', delSure: '삭제 확인', noAp: '등록된 승인자가 없습니다. [승인자 추가]를 누르세요.',
+    btnReset: '전체 초기화', resetSure: '정말 초기화할까요? 한 번 더 누르세요', resetSub: '현장 등록 승인자와 승인 이력을 지웁니다. 사전 등록에 체크한 승인자는 남습니다.',
+    histTitle: '승인 이력', evTitle: '운영 기록', noHist: '아직 끝난 승인 요청이 없습니다.',
+    res: { done: '승인 완료', rejected: '반려', expired: '만료', cancelled: '취소' },
+    apSt: { approved: '승인', rejected: '반려', blocked: '차단' },
+    persist: '서버 비밀값(DEMO_SECRET)이 설정되지 않았습니다. 지금은 잘 동작하지만, Render 서버가 잠들었다 깨어나면 승인자 등록이 지워져 다시 등록해야 합니다.',
+    ev: {
+      enrolled: (d) => '승인자 등록: ' + d.name + ' (' + (d.mode === 'webauthn' ? 'WebAuthn' : '간편') + ')',
+      'enroll-failed': (d) => 'WebAuthn 등록 실패: ' + d.name + ' (' + d.why + ')',
+      deleted: (d) => '승인자 삭제: ' + d.name, restored: (d) => '승인자 복원(서버 재시작 후 휴대폰 접속): ' + d.name,
+      settings: (d) => '설정 변경: 필요 ' + d.required + '명, ' + (d.enrollMode === 'webauthn' ? 'WebAuthn' : '간편 등록'),
+      reset: () => '전체 초기화', 'request-created': (d) => '승인 요청: ' + d.amount + ' → ' + d.payee + ' (필요 ' + d.required + '명)',
+      'request-done': (d) => '승인 완료: ' + d.amount + ' → ' + d.payee, 'request-rejected': (d) => '반려: ' + d.amount + ' → ' + d.payee,
+      'request-expired': (d) => '만료: ' + d.amount + ' → ' + d.payee, 'request-cancelled': (d) => '취소: ' + d.amount + ' → ' + d.payee,
+      'denied-unregistered': () => '미등록 기기 접근 거절', 'denied-device': (d) => '기기 확인 실패로 거절' + (d.name ? ': ' + d.name : '')
+    },
+    locale: 'ko-KR'
+  },
+  en: {
+    appTitle: 'Multi-approval · Admin', goApprove: 'Approval screen →', setTitle: 'Account settings', acct: 'Account', req: 'Required approvals', reqSub: '1 = delegated approval',
+    reqOpt: (n) => n === 1 ? '1 (delegated)' : String(n), mode: 'Registration method', modeSub: 'Phones without WebAuthn are offered simple registration', simple: 'Simple',
+    listTitle: 'Approvers', btnAdd: 'Add approver', qrCap: 'Attendees scan with the phone\'s built-in camera and set a nickname and PIN.<br>Several people can register with the same QR, one after another.',
+    close: 'Close', qrTtl: (m) => 'Registration QR valid ' + m, thName: 'Name', thMode: 'Method', thTime: 'Registered', thPreset: 'Pre-registered',
+    modeName: { webauthn: 'WebAuthn', simple: 'Simple' }, del: 'Delete', delSure: 'Confirm', noAp: 'No approvers yet. Press [Add approver].',
+    btnReset: 'Reset all', resetSure: 'Really reset? Press again', resetSub: 'Deletes on-site approvers and approval history. Approvers marked pre-registered are kept.',
+    histTitle: 'Approval history', evTitle: 'Activity', noHist: 'No finished requests yet.',
+    res: { done: 'Approved', rejected: 'Rejected', expired: 'Expired', cancelled: 'Cancelled' },
+    apSt: { approved: 'approved', rejected: 'rejected', blocked: 'blocked' },
+    persist: 'The server secret (DEMO_SECRET) is not set. Everything works now, but when the Render server sleeps and wakes up, approver registrations are lost and must be redone.',
+    ev: {
+      enrolled: (d) => 'Approver registered: ' + d.name + ' (' + d.mode + ')', 'enroll-failed': (d) => 'WebAuthn registration failed: ' + d.name + ' (' + d.why + ')',
+      deleted: (d) => 'Approver deleted: ' + d.name, restored: (d) => 'Approver restored (phone reconnected after restart): ' + d.name,
+      settings: (d) => 'Settings: ' + d.required + ' required, ' + d.enrollMode, reset: () => 'Reset all',
+      'request-created': (d) => 'Request: ' + d.amount + ' → ' + d.payee + ' (' + d.required + ' required)',
+      'request-done': (d) => 'Approved: ' + d.amount + ' → ' + d.payee, 'request-rejected': (d) => 'Rejected: ' + d.amount + ' → ' + d.payee,
+      'request-expired': (d) => 'Expired: ' + d.amount + ' → ' + d.payee, 'request-cancelled': (d) => 'Cancelled: ' + d.amount + ' → ' + d.payee,
+      'denied-unregistered': () => 'Unregistered device denied', 'denied-device': (d) => 'Denied: device check failed' + (d.name ? ' (' + d.name + ')' : '')
+    },
+    locale: 'en-US'
+  }
+};
+let LANG = (function () {
+  const q = new URLSearchParams(location.search).get('lang');
+  if (q === 'ko' || q === 'en') return q;
+  return (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en';
+})();
+const t = (k) => (I18N[LANG][k] !== undefined ? I18N[LANG][k] : I18N.ko[k]);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (ms, full) => ms ? (full ? new Date(ms).toLocaleString(t('locale')) : new Date(ms).toLocaleTimeString(t('locale'))) : '';
+const fmtMMSS = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+async function post(url, body) { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return r.json(); }
+
+let S = null, enroll = null, armedDel = null, armedReset = false;
+
+function applyLanguage() {
+  document.documentElement.lang = LANG; document.title = t('appTitle');
+  document.getElementById('appTitle').textContent = t('appTitle');
+  const g = document.getElementById('goApprove'); g.textContent = t('goApprove'); g.href = '/approve?lang=' + LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el => { const v = t(el.dataset.i18n); if (typeof v === 'string') el.innerHTML = v; });
+  document.getElementById('langKo').classList.toggle('on', LANG === 'ko');
+  document.getElementById('langEn').classList.toggle('on', LANG === 'en');
+  render();
+  if (enroll) renderQr();
+}
+document.getElementById('langKo').onclick = () => { LANG = 'ko'; applyLanguage(); };
+document.getElementById('langEn').onclick = () => { LANG = 'en'; applyLanguage(); };
+
+function render() {
+  if (!S) return;
+  document.getElementById('persistWarn').style.display = S.persistent ? 'none' : '';
+  document.getElementById('persistWarn').textContent = t('persist');
+  document.getElementById('acctName').textContent = S.account.name[LANG];
+  const sel = document.getElementById('selRequired');
+  const max = Math.max(S.approvers.length, S.account.required, 1);
+  sel.innerHTML = '';
+  for (let i = 1; i <= max; i++) { const o = document.createElement('option'); o.value = i; o.textContent = t('reqOpt')(i); sel.appendChild(o); }
+  sel.value = String(S.account.required);
+  document.getElementById('modeW').classList.toggle('on', S.account.enrollMode === 'webauthn');
+  document.getElementById('modeS').classList.toggle('on', S.account.enrollMode === 'simple');
+  const body = document.getElementById('apBody');
+  body.innerHTML = S.approvers.length ? S.approvers.map(a =>
+    '<tr><td class="name">' + esc(a.name) + '</td><td><span class="tag ' + a.mode + '">' + t('modeName')[a.mode] + '</span></td><td>' + esc(fmt(a.createdAt)) + '</td>'
+    + '<td><input type="checkbox" data-preset="' + a.id + '"' + (a.preset ? ' checked' : '') + '></td>'
+    + '<td style="text-align:right"><button class="btn btn-danger btn-sm' + (armedDel === a.id ? ' armed' : '') + '" data-del="' + a.id + '">' + (armedDel === a.id ? t('delSure') : t('del')) + '</button></td></tr>'
+  ).join('') : '<tr><td colspan="5" class="empty">' + t('noAp') + '</td></tr>';
+  body.querySelectorAll('[data-preset]').forEach(cb => cb.onchange = () => post('/ma/admin/preset', { id: cb.dataset.preset, preset: cb.checked }));
+  body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    if (armedDel === b.dataset.del) { armedDel = null; post('/ma/admin/delete', { id: b.dataset.del }); }
+    else { armedDel = b.dataset.del; render(); setTimeout(() => { if (armedDel === b.dataset.del) { armedDel = null; render(); } }, 4000); }
+  });
+  const R = t('res'), A = t('apSt');
+  document.getElementById('hist').innerHTML = S.history.length ? S.history.map(h =>
+    '<li><span class="res ' + h.status + '">' + R[h.status] + '</span> · ' + esc(h.amount) + ' → ' + esc(h.payee) + ' · ' + esc(fmt(h.endedAt, true))
+    + '<div class="who">' + (h.approvers.map(a => esc(a.name) + ' ' + A[a.status] + ' ' + esc(fmt(a.at))).join(', ') || '—') + ' (' + h.required + (LANG === 'ko' ? '명 필요' : ' required') + ')</div></li>'
+  ).join('') : '<li class="empty">' + t('noHist') + '</li>';
+  const E = t('ev');
+  document.getElementById('ev').innerHTML = S.events.map(e => '<div><span class="t">[' + esc(fmt(e.at)) + ']</span> ' + esc(E[e.code] ? E[e.code](e.data || {}) : e.code) + '</div>').join('');
+  const rb = document.getElementById('btnReset');
+  rb.textContent = armedReset ? t('resetSure') : t('btnReset'); rb.classList.toggle('armed', armedReset);
+}
+document.getElementById('selRequired').onchange = (e) => post('/ma/admin/settings', { required: e.target.value });
+document.getElementById('modeW').onclick = () => post('/ma/admin/settings', { enrollMode: 'webauthn' });
+document.getElementById('modeS').onclick = () => post('/ma/admin/settings', { enrollMode: 'simple' });
+document.getElementById('btnAdd').onclick = async () => { enroll = await post('/ma/admin/enroll-qr'); document.getElementById('enrollQr').style.display = ''; renderQr(); };
+document.getElementById('btnCloseQr').onclick = () => { enroll = null; document.getElementById('enrollQr').style.display = 'none'; };
+document.getElementById('btnReset').onclick = async () => {
+  if (!armedReset) { armedReset = true; render(); setTimeout(() => { armedReset = false; render(); }, 4000); return; }
+  armedReset = false; await post('/ma/admin/reset'); enroll = null; document.getElementById('enrollQr').style.display = 'none';
+};
+function renderQr() {
+  const u = new URL(enroll.url); u.searchParams.set('lang', LANG);
+  const c = document.createElement('canvas');
+  QRCode.toCanvas(c, u.toString(), { width: 400, margin: 2, color: { dark: '#1E2761', light: '#ffffff' } }, (err) => {
+    if (err) return;
+    c.style.cssText = 'display:block;border-radius:8px;width:240px;height:240px;';
+    const box = document.getElementById('qrBox'); box.innerHTML = ''; box.appendChild(c);
+  });
+}
+setInterval(() => {
+  if (!enroll) return;
+  const rem = enroll.expiresAt - Date.now();
+  document.getElementById('qrTtl').textContent = t('qrTtl')(fmtMMSS(rem));
+  if (rem <= 0) { enroll = null; document.getElementById('enrollQr').style.display = 'none'; }
+}, 1000);
+
+socket.on('ma-admin', (s) => { S = s; render(); });
+socket.on('connect', () => socket.emit('ma-join-admin'));
+applyLanguage();
+</script>
+</body>
+</html>

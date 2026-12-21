@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VTK 데모 2 · 다중 승인</title>
+<style>
+  :root {
+    --navy: #1E2761; --navy-dark: #0F1838;
+    --amber: #D4A574; --amber-bright: #E8B97D; --amber-light: #FAEEDA; --amber-txt: #92400E;
+    --blue-dark: #1B5575; --ice: #F0F4FA; --text-dark: #1F2937; --text-mid: #475569; --text-muted: #64748B;
+    --border: #E2E8F0; --green: #166534; --green-bg: #DCFCE7; --red: #991B1B; --red-bg: #FEE2E2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: linear-gradient(135deg, var(--ice) 0%, #fff 100%); color: var(--text-dark); min-height: 100vh; padding: 20px; }
+  .container { max-width: 1240px; margin: 0 auto; }
+  .header { background: var(--navy); color: #fff; padding: 18px 28px; border-radius: 12px; max-width: 620px; margin: 0 auto 16px; display: flex; justify-content: center; align-items: center; gap: 18px; }
+  .header h1 { font-size: 20px; letter-spacing: .5px; }
+  .lang-switch { display: flex; gap: 4px; align-items: center; }
+  .lang-switch button, .lang-switch a { padding: 5px 12px; border: 1px solid rgba(255,255,255,0.35); background: transparent; color: #fff; border-radius: 6px; font-size: 14.4px; font-weight: bold; cursor: pointer; font-family: inherit; letter-spacing: 1px; text-decoration: none; display: inline-flex; align-items: center; }
+  .lang-switch button.on { background: var(--amber); border-color: var(--amber); color: var(--navy); }
+  .lang-switch .icon-btn { margin-left: 6px; padding: 4px 10px; border-color: var(--amber); color: var(--amber); }
+  .lang-switch .icon-btn:hover { background: var(--amber); color: var(--navy); }
+  .panel { background: #fff; border-radius: 12px; padding: 22px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid var(--border); }
+  .panel h2 { font-size: 19px; color: var(--navy); margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid var(--ice); text-align: center; }
+  .btn { border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit; padding: 12px 20px; }
+  .btn-amber { background: var(--amber); color: var(--navy-dark); }
+  .btn-navy { background: var(--navy); color: #fff; }
+  .btn-ghost { background: #EEF2F7; color: var(--navy); border: 1px solid #CBD5E1; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  /* 요청 만들기 */
+  .form-panel { max-width: 560px; margin: 0 auto; }
+  .acct { text-align: center; font-size: 14px; color: var(--text-mid); margin-bottom: 16px; }
+  .acct b { color: var(--navy); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; font-weight: bold; color: var(--amber-txt); margin-bottom: 6px; }
+  .field input, .field select { width: 100%; padding: 11px 14px; border: 2px solid var(--amber); border-radius: 8px; font-size: 16px; font-family: inherit; background: #fff; }
+  .field .sub { font-size: 12px; color: var(--text-muted); margin-top: 5px; }
+  .notice { font-size: 13px; color: var(--text-mid); background: var(--amber-light); border: 1px solid rgba(212,165,116,.5); border-radius: 8px; padding: 10px 14px; margin: 6px 0 14px; line-height: 1.6; }
+  .notice a { color: var(--navy); font-weight: bold; }
+  /* 진행 화면 */
+  .summary { background: var(--navy); color: #fff; border-radius: 10px; padding: 12px 18px; text-align: center; font-size: 15px; margin-bottom: 14px; line-height: 1.6; }
+  .summary b { color: var(--amber-bright); }
+  .grid3 { display: grid; grid-template-columns: 1fr 1.05fr 0.95fr; gap: 14px; align-items: start; }
+  .qr-box { background: #fff; padding: 14px; border: 2px solid var(--border); border-radius: 14px; width: fit-content; max-width: 100%; margin: 4px auto; }
+  .qr-cap { text-align: center; font-size: 13px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+  .ttl { display: block; width: max-content; max-width: 100%; margin: 10px auto 0; font-size: 15px; font-weight: bold; color: #475569; background: #E5E7EB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 6px 14px; }
+  .ttl.ending { color: var(--red); background: var(--red-bg); border-color: rgba(153,27,27,.4); }
+  .turn { text-align: center; font-size: 16px; color: var(--text-mid); margin-bottom: 10px; min-height: 24px; }
+  .turn b { color: var(--navy); font-size: 19px; }
+  .progress { display: flex; gap: 10px; justify-content: center; margin: 2px 0 12px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #D9DEE6; border: 1px solid #C3C9D2; }
+  .dot.filled { background: var(--amber); border-color: var(--amber-bright); }
+  .pad-a { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 290px; margin: 0 auto; }
+  .a-cell { aspect-ratio: 1; background: #C4E0F5; border: 2px solid #A6D2F0; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; transition: transform .08s, background .12s; }
+  .a-cell .pt { width: 9px; height: 9px; border-radius: 50%; background: rgba(30,39,97,0.4); }
+  .a-cell.clicked { transform: scale(.94); }
+  .a-cell.empty { background: #F8FAFC; border: 2px dashed var(--border); cursor: default; }
+  .a-cell.back { background: #E8EDF3; border: 2px solid #CBD5E1; color: #334155; font-size: 28px; font-weight: bold; }
+  .pad-a.off .a-cell:not(.empty) { background: #EEF2F6; border-color: #E2E8F0; cursor: default; }
+  .pad-a.off .a-cell .pt { background: rgba(100,116,139,.25); }
+  .pad-note { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 10px; line-height: 1.5; }
+  .flash { margin-top: 12px; padding: 10px 12px; border-radius: 8px; text-align: center; font-weight: bold; font-size: 15px; }
+  .flash.ok { background: var(--green-bg); color: var(--green); }
+  .flash.ng { background: var(--red-bg); color: var(--red); }
+  .count { text-align: center; font-size: 34px; font-weight: bold; color: var(--navy); margin: 2px 0 12px; }
+  .count small { font-size: 15px; color: var(--text-muted); font-weight: normal; }
+  .ap-list { list-style: none; }
+  .ap-list li { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid #EDF0F4; font-size: 15px; }
+  .ap-list li:last-child { border-bottom: none; }
+  .ap-ic { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; flex: 0 0 auto; background: #E5E7EB; color: #64748B; }
+  .ap-name { font-weight: bold; flex: 1; }
+  .ap-st { font-size: 13px; color: var(--text-muted); text-align: right; }
+  li.approved .ap-ic { background: var(--green-bg); color: var(--green); }
+  li.approved .ap-st { color: var(--green); }
+  li.current .ap-ic { background: var(--amber); color: var(--navy-dark); }
+  li.current .ap-st { color: var(--amber-txt); font-weight: bold; }
+  li.waiting .ap-ic, li.viewing .ap-ic { background: #DBEAFE; color: #1D4ED8; }
+  li.rejected .ap-ic, li.blocked .ap-ic { background: var(--red-bg); color: var(--red); }
+  li.rejected .ap-st, li.blocked .ap-st { color: var(--red); }
+  .empty-list { color: var(--text-muted); font-size: 14px; text-align: center; padding: 14px 0; }
+  .actions { text-align: center; margin-top: 14px; }
+  .log-panel { background: var(--navy-dark); border-radius: 12px; padding: 14px 18px; margin-top: 14px; }
+  .log-title { color: var(--amber-bright); font-size: 13px; font-weight: bold; letter-spacing: 1px; margin-bottom: 8px; }
+  .log-box { font-family: 'Consolas', monospace; font-size: 12.5px; line-height: 1.8; max-height: 170px; overflow-y: auto; }
+  .log-line { color: #CBD5E1; }
+  .log-line .t { color: #64748B; }
+  .log-line.ok { color: #86EFAC; } .log-line.warn { color: #FCD34D; } .log-line.bad { color: #FCA5A5; }
+  /* 종료 화면 */
+  .end-panel { max-width: 620px; margin: 0 auto; text-align: center; }
+  .end-banner { padding: 26px 20px; border-radius: 14px; font-size: 26px; font-weight: bold; margin-bottom: 18px; }
+  .end-banner.done { background: #1D4ED8; color: #fff; }
+  .end-banner.rejected, .end-banner.expired, .end-banner.cancelled { background: var(--red-bg); color: var(--red); }
+  .end-panel .ap-list { text-align: left; max-width: 420px; margin: 0 auto 18px; }
+  @media (max-width: 980px) { .grid3 { grid-template-columns: 1fr 1fr; } .grid3 > :last-child { grid-column: 1 / -1; } }
+  @media (max-width: 680px) { .grid3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1 id="appTitle">VTK 데모 2 · 다중 승인</h1>
+    <div class="lang-switch">
+      <button id="langKo" class="on">KO</button><button id="langEn">EN</button>
+      <a id="btnAdmin" class="icon-btn" href="/admin" title="관리" aria-label="관리"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.3 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.3-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></a>
+      <a id="btnHub" class="icon-btn" href="/hub" title="홈" aria-label="홈"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></a>
+    </div>
+  </div>
+
+  <!-- ① 승인 요청 만들기 -->
+  <div id="viewForm" class="panel form-panel">
+    <h2 data-i18n="formTitle">승인 요청 만들기</h2>
+    <div class="acct"><span data-i18n="loggedIn">로그인 계정</span>: <b id="acctName">○○기업 대표 계정</b></div>
+    <div class="field"><label data-i18n="amountLabel">이체 금액</label><input id="inAmount" maxlength="20"></div>
+    <div class="field"><label data-i18n="payeeLabel">받는 곳</label><input id="inPayee" maxlength="20"></div>
+    <div class="field"><label data-i18n="requiredLabel">필요 승인 인원</label><select id="inRequired"></select><div class="sub" data-i18n="requiredSub">1명으로 정하면 위임 승인(로그인한 사람과 승인자가 다름)입니다.</div></div>
+    <div class="notice" id="apNotice"></div>
+    <button class="btn btn-amber" style="width:100%" id="btnCreate" data-i18n="btnCreate">승인 요청</button>
+  </div>
+
+  <!-- ② 승인 진행 -->
+  <div id="viewRun" style="display:none;">
+    <div class="summary" id="summary"></div>
+    <div class="grid3">
+      <div class="panel">
+        <h2 data-i18n="qrTitle">승인자 휴대폰으로 스캔</h2>
+        <div class="qr-box" id="qrBox"></div>
+        <div class="qr-cap" data-i18n="qrCap">등록된 승인자만 승인할 수 있습니다.<br>기본 카메라 앱으로 스캔하세요.</div>
+        <span class="ttl" id="reqTtl"></span>
+      </div>
+      <div class="panel">
+        <h2 data-i18n="padTitle">VIK · 가상 입력 키패드 (PC)</h2>
+        <div class="turn" id="turnText"></div>
+        <div class="progress" id="progress"></div>
+        <div class="pad-a off" id="padA"></div>
+        <div class="pad-note" id="padNote"></div>
+        <span class="ttl" id="turnTtl" style="display:none;"></span>
+        <div id="flash"></div>
+      </div>
+      <div class="panel">
+        <h2 data-i18n="statusTitle">승인 현황</h2>
+        <div class="count" id="countText">0 / 2</div>
+        <ul class="ap-list" id="apList"></ul>
+        <div class="actions"><button class="btn btn-ghost" id="btnCancel" data-i18n="btnCancel">요청 취소</button></div>
+      </div>
+    </div>
+    <div class="log-panel"><div class="log-title" data-i18n="logTitle">▎ 진행 기록</div><div class="log-box" id="logBox"></div></div>
+  </div>
+
+  <!-- ③ 종료 -->
+  <div id="viewEnd" class="panel end-panel" style="display:none;">
+    <div class="end-banner" id="endBanner"></div>
+    <div class="summary" id="endSummary"></div>
+    <ul class="ap-list" id="endList"></ul>
+    <button class="btn btn-amber" id="btnNew" data-i18n="btnNew">새 승인 요청</button>
+  </div>
+</div>
+
+<script src="qrcode.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const PIN_LEN = 4;
+const I18N = {
+  ko: {
+    appTitle: 'VTK 데모 2 · 다중 승인', formTitle: '승인 요청 만들기', loggedIn: '로그인 계정',
+    amountLabel: '이체 금액', payeeLabel: '받는 곳', requiredLabel: '필요 승인 인원',
+    requiredSub: '1명으로 정하면 위임 승인(로그인한 사람과 승인자가 다름)입니다.',
+    reqOpt: (n) => n === 1 ? '1명 (위임 승인)' : n + '명',
+    apCount: (n) => '등록된 승인자 ' + n + '명. ',
+    apNone: '등록된 승인자가 없습니다. <a href="/admin">관리 화면</a>에서 승인자를 먼저 등록하세요.',
+    apManage: '<a href="/admin">관리 화면</a>에서 승인자 추가·설정을 할 수 있습니다.',
+    btnCreate: '승인 요청', defAmount: '5,000만 원', defPayee: '○○상사',
+    summary: (s) => '승인 요청: <b>' + s.amount + ' 이체 → ' + s.payee + '</b> · 요청 계정: ' + s.accountName.ko + ' · 필요 승인 <b>' + s.required + '명</b>' + (s.required === 1 ? ' (위임 승인)' : ''),
+    qrTitle: '승인자 휴대폰으로 스캔', qrCap: '등록된 승인자만 승인할 수 있습니다.<br>기본 카메라 앱으로 스캔하세요.',
+    reqTtl: (m) => '요청 유효 시간 ' + m, turnTtl: (m) => '입력 제한 ' + m,
+    padTitle: 'VIK · 가상 입력 키패드 (PC)',
+    turnNow: (n) => '현재 차례: <b>' + n + '</b>', turnNone: '승인자를 기다리는 중…',
+    padNoteOn: (n) => n + '님은 휴대폰의 가상 숫자 키패드(VNK)를 보고, 이 입력판에서 PIN 숫자의 <b>위치</b>를 누르세요.',
+    padNoteOff: '승인자가 휴대폰으로 QR을 스캔하고 [승인 진행]을 누르면 입력판이 열립니다.',
+    flashOk: (n) => '✓ ' + n + ' 승인 완료', flashNg: (n, f, m) => '✗ ' + n + ' PIN 불일치 — 새 숫자판으로 다시 (' + f + '/' + m + ')',
+    flashBlocked: (n) => '✗ ' + n + ' 실패 횟수 초과 — 이 요청에서 차단',
+    statusTitle: '승인 현황', btnCancel: '요청 취소', noApprovers: '아직 참여한 승인자가 없습니다.',
+    st: { approved: '승인 완료', current: '입력 중', waiting: '다음 차례', viewing: '내용 확인 중', rejected: '반려', blocked: '차단(실패 초과)', idle: '미참여' },
+    logTitle: '▎ 진행 기록',
+    log: {
+      created: (d) => '승인 요청 생성 — ' + d.amount + ' → ' + d.payee + ' (필요 ' + d.required + '명)',
+      scanned: (d) => d.name + ' 휴대폰 스캔 — 등록 기기·승인 권한 확인',
+      'denied-unregistered': () => '미등록 기기 접근 거절',
+      'denied-device': (d) => '기기 확인 실패 — 접근 거절' + (d.name ? ' (' + d.name + ')' : ''),
+      turn: (d) => d.name + ' 차례 — 전용 숫자 배열 생성, 그 휴대폰에만 전달',
+      approved: (d) => d.name + ' PIN 확인 — 승인',
+      failed: (d) => d.name + ' PIN 불일치 (' + d.fails + '회) — 새 숫자판으로 재시도',
+      blocked: (d) => d.name + ' 실패 횟수 초과 — 이 요청에서 차단',
+      rejected: (d) => d.name + ' 반려 — 요청 종료',
+      'turn-timeout': (d) => d.name + ' 입력 시간 초과 — 다음 승인자로',
+      left: (d) => d.name + ' 승인 취소(화면 이탈)',
+      done: () => '필요 인원 충족 — 승인 완료, 이력 기록',
+      expired: () => '유효 시간 초과 — 요청 만료, QR 무효화',
+      cancelled: () => '요청 취소'
+    },
+    end: { done: (a, r) => '✓ 승인 완료 (' + a + '/' + r + ')', rejected: '✗ 반려된 요청', expired: '유효 시간이 지나 요청이 만료되었습니다', cancelled: '요청이 취소되었습니다' },
+    btnNew: '새 승인 요청', err: '요청을 만들지 못했습니다: ', locale: 'ko-KR'
+  },
+  en: {
+    appTitle: 'VTK Demo 2 · Multi-approval', formTitle: 'Create an approval request', loggedIn: 'Signed-in account',
+    amountLabel: 'Transfer amount', payeeLabel: 'Payee', requiredLabel: 'Required approvals',
+    requiredSub: 'Set to 1 for delegated approval (the approver is not the signed-in person).',
+    reqOpt: (n) => n === 1 ? '1 (delegated approval)' : String(n),
+    apCount: (n) => n + ' approver(s) registered. ',
+    apNone: 'No approvers yet. Register approvers on the <a href="/admin">admin screen</a> first.',
+    apManage: 'Add approvers and change settings on the <a href="/admin">admin screen</a>.',
+    btnCreate: 'Request approval', defAmount: 'KRW 50,000,000', defPayee: 'Partner Co.',
+    summary: (s) => 'Request: <b>transfer ' + s.amount + ' → ' + s.payee + '</b> · Account: ' + s.accountName.en + ' · Required: <b>' + s.required + '</b>' + (s.required === 1 ? ' (delegated)' : ''),
+    qrTitle: 'Scan with the approver\'s phone', qrCap: 'Only registered approvers can approve.<br>Use the phone\'s built-in camera app.',
+    reqTtl: (m) => 'Request valid for ' + m, turnTtl: (m) => 'Input time left ' + m,
+    padTitle: 'VIK · Virtual Input Keypad (PC)',
+    turnNow: (n) => 'Now approving: <b>' + n + '</b>', turnNone: 'Waiting for an approver…',
+    padNoteOn: (n) => n + ': look at the Virtual Numeric Keypad (VNK) on your phone and tap the <b>positions</b> of your PIN digits here.',
+    padNoteOff: 'The pad opens when an approver scans the QR and taps [Proceed].',
+    flashOk: (n) => '✓ Approved by ' + n, flashNg: (n, f, m) => '✗ PIN mismatch for ' + n + ' — new keypad, try again (' + f + '/' + m + ')',
+    flashBlocked: (n) => '✗ ' + n + ' exceeded attempts — blocked for this request',
+    statusTitle: 'Approval status', btnCancel: 'Cancel request', noApprovers: 'No approver has joined yet.',
+    st: { approved: 'Approved', current: 'Entering', waiting: 'Next in line', viewing: 'Reviewing', rejected: 'Rejected', blocked: 'Blocked', idle: 'Not joined' },
+    logTitle: '▎ Activity log',
+    log: {
+      created: (d) => 'Request created — ' + d.amount + ' → ' + d.payee + ' (' + d.required + ' required)',
+      scanned: (d) => d.name + ' scanned — registered device and approver right checked',
+      'denied-unregistered': () => 'Unregistered device denied',
+      'denied-device': (d) => 'Device check failed — denied' + (d.name ? ' (' + d.name + ')' : ''),
+      turn: (d) => d.name + '\'s turn — personal digit layout created, sent only to that phone',
+      approved: (d) => d.name + ' PIN verified — approved',
+      failed: (d) => d.name + ' PIN mismatch (' + d.fails + ') — retry with a new keypad',
+      blocked: (d) => d.name + ' exceeded attempts — blocked for this request',
+      rejected: (d) => d.name + ' rejected — request closed',
+      'turn-timeout': (d) => d.name + ' timed out — next approver',
+      left: (d) => d.name + ' left',
+      done: () => 'Required approvals reached — approved and recorded',
+      expired: () => 'Time limit reached — request expired, QR invalid',
+      cancelled: () => 'Request cancelled'
+    },
+    end: { done: (a, r) => '✓ Approved (' + a + '/' + r + ')', rejected: '✗ Request rejected', expired: 'The request expired', cancelled: 'The request was cancelled' },
+    btnNew: 'New request', err: 'Could not create the request: ', locale: 'en-US'
+  }
+};
+let LANG = (function () {
+  const q = new URLSearchParams(location.search).get('lang');
+  if (q === 'ko' || q === 'en') return q;
+  return (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en';
+})();
+const t = (k) => (I18N[LANG][k] !== undefined ? I18N[LANG][k] : I18N.ko[k]);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString(t('locale'), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+const fmtMMSS = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+let rid = null, pcKey = null, phoneUrl = null, state = null, adminInfo = null;
+let userInput = [], locked = false, flashTimer = null;
+
+// ───── 화면 문구 ─────
+function applyLanguage() {
+  document.documentElement.lang = LANG;
+  document.title = t('appTitle');
+  document.getElementById('appTitle').textContent = t('appTitle');
+  document.querySelectorAll('[data-i18n]').forEach(el => { const v = t(el.dataset.i18n); if (typeof v === 'string') el.innerHTML = v; });
+  document.getElementById('langKo').classList.toggle('on', LANG === 'ko');
+  document.getElementById('langEn').classList.toggle('on', LANG === 'en');
+  document.getElementById('btnAdmin').href = '/admin?lang=' + LANG;
+  document.getElementById('btnHub').href = '/hub?lang=' + LANG;
+  const a = document.getElementById('inAmount'), p = document.getElementById('inPayee');
+  const defs = [I18N.ko.defAmount, I18N.en.defAmount, I18N.ko.defPayee, I18N.en.defPayee, ''];
+  if (defs.includes(a.value)) a.value = t('defAmount');
+  if (defs.includes(p.value)) p.value = t('defPayee');
+  renderForm();
+  if (state) renderState();
+  if (phoneUrl) renderQr();
+}
+function setLanguage(l) {
+  LANG = l;
+  const u = new URL(location.href); u.searchParams.set('lang', l); history.replaceState(null, '', u);
+  applyLanguage();
+}
+document.getElementById('langKo').onclick = () => setLanguage('ko');
+document.getElementById('langEn').onclick = () => setLanguage('en');
+
+// ───── ① 요청 만들기 ─────
+async function loadAdminInfo() {
+  try { adminInfo = await (await fetch('/ma/admin/state')).json(); } catch (_) { adminInfo = null; }
+  renderForm();
+}
+function renderForm() {
+  if (!adminInfo) return;
+  document.getElementById('acctName').textContent = adminInfo.account.name[LANG];
+  const n = adminInfo.approvers.length;
+  const sel = document.getElementById('inRequired');
+  const keep = sel.value ? parseInt(sel.value, 10) : adminInfo.account.required;
+  const max = Math.max(n, 1);
+  sel.innerHTML = '';
+  for (let i = 1; i <= max; i++) { const o = document.createElement('option'); o.value = i; o.textContent = t('reqOpt')(i); sel.appendChild(o); }
+  sel.value = String(Math.min(Math.max(keep, 1), max));
+  document.getElementById('apNotice').innerHTML = n ? (t('apCount')(n) + t('apManage')) : t('apNone');
+}
+document.getElementById('btnCreate').onclick = async () => {
+  const btn = document.getElementById('btnCreate');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/ma/request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: document.getElementById('inAmount').value, payee: document.getElementById('inPayee').value, required: document.getElementById('inRequired').value }) });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || res.status);
+    rid = d.rid; pcKey = d.pcKey; phoneUrl = d.phoneUrl; state = d.state;
+    sessionStorage.setItem('vtk-ma-pc', JSON.stringify({ rid, pcKey, phoneUrl }));
+    socket.emit('ma-join-pc', { rid, pcKey });
+    showRun();
+  } catch (e) { alertBox(t('err') + e.message); }
+  btn.disabled = false;
+};
+function alertBox(msg) { document.getElementById('apNotice').textContent = msg; }
+
+// ───── ② 진행 ─────
+function show(id) { ['viewForm', 'viewRun', 'viewEnd'].forEach(v => document.getElementById(v).style.display = (v === id ? '' : 'none')); }
+function showRun() { show('viewRun'); renderQr(); resetPad(); renderState(); }
+function renderQr() {
+  const box = document.getElementById('qrBox');
+  const u = new URL(phoneUrl); u.searchParams.set('lang', LANG);
+  const c = document.createElement('canvas');
+  QRCode.toCanvas(c, u.toString(), { width: 440, margin: 2, color: { dark: '#1E2761', light: '#ffffff' } }, (err) => {
+    if (err) { box.textContent = 'QR error'; return; }
+    c.style.cssText = 'display:block;border-radius:8px;width:300px;height:300px;max-width:100%;';
+    box.innerHTML = ''; box.appendChild(c);
+  });
+}
+function resetPad() {
+  userInput = []; locked = false;
+  const prog = document.getElementById('progress');
+  prog.innerHTML = '';
+  for (let i = 0; i < PIN_LEN; i++) { const d = document.createElement('div'); d.className = 'dot'; prog.appendChild(d); }
+  const pad = document.getElementById('padA');
+  pad.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const cell = document.createElement('div');
+    if (i === 11) { cell.className = 'a-cell back'; cell.textContent = '\u2190'; cell.onclick = () => onBack(cell); }
+    else if (i === 9) cell.className = 'a-cell empty';
+    else { cell.className = 'a-cell'; cell.innerHTML = '<span class="pt"></span>'; cell.onclick = () => onCell(i, cell); }
+    pad.appendChild(cell);
+  }
+  updateDots();
+}
+function updateDots() { document.querySelectorAll('#progress .dot').forEach((d, i) => d.classList.toggle('filled', i < userInput.length)); }
+function padActive() { return state && state.status === 'pending' && state.current; }
+function tapFx(el) { el.classList.add('clicked'); setTimeout(() => el.classList.remove('clicked'), 160); }
+function onCell(i, el) {
+  if (!padActive() || locked || userInput.length >= PIN_LEN) return;
+  userInput.push(i); tapFx(el); updateDots();
+  if (userInput.length === PIN_LEN) submit();
+}
+function onBack(el) {
+  if (!padActive() || locked || !userInput.length) return;
+  userInput.pop(); tapFx(el); updateDots();
+}
+async function submit() {
+  locked = true;
+  const who = state.current && state.current.name;
+  try {
+    const d = await (await fetch('/ma/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid, pcKey, cSequence: userInput }) })).json();
+    flash(d, who);
+  } catch (_) { locked = false; }
+}
+function flash(d, who) {
+  who = d.name || who;
+  let html;
+  if (d.ok) html = '<div class="flash ok">' + esc(t('flashOk')(who)) + '</div>';
+  else if (d.blocked) html = '<div class="flash ng">' + esc(t('flashBlocked')(who)) + '</div>';
+  else html = '<div class="flash ng">' + esc(t('flashNg')(who, d.fails || 1, d.maxFails || 5)) + '</div>';
+  document.getElementById('flash').innerHTML = html;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { document.getElementById('flash').innerHTML = ''; }, 3000);
+}
+function renderState() {
+  if (!state) return;
+  if (state.status !== 'pending') { renderEnd(); return; }
+  document.getElementById('summary').innerHTML = t('summary')(Object.assign({}, state, { amount: esc(state.amount), payee: esc(state.payee) }));
+  const cur = state.current;
+  document.getElementById('turnText').innerHTML = cur ? t('turnNow')(esc(cur.name)) : t('turnNone');
+  document.getElementById('padNote').innerHTML = cur ? t('padNoteOn')(esc(cur.name)) : t('padNoteOff');
+  document.getElementById('padA').classList.toggle('off', !cur);
+  document.getElementById('turnTtl').style.display = cur ? '' : 'none';
+  document.getElementById('countText').innerHTML = state.approved + ' <small>/</small> ' + state.required;
+  const ul = document.getElementById('apList');
+  ul.innerHTML = state.approvers.length ? state.approvers.map(apRow).join('') : '<div class="empty-list">' + t('noApprovers') + '</div>';
+  renderLog();
+  tick();
+}
+function apRow(a) {
+  const ic = { approved: '✓', current: '▶', waiting: '…', viewing: '…', rejected: '✗', blocked: '✗', idle: '–' }[a.state] || '–';
+  const st = t('st')[a.state] + (a.at ? ' ' + fmtTime(a.at) : '');
+  return '<li class="' + a.state + '"><span class="ap-ic">' + ic + '</span><span class="ap-name">' + esc(a.name) + '</span><span class="ap-st">' + esc(st) + '</span></li>';
+}
+function renderLog() {
+  const box = document.getElementById('logBox');
+  const L = t('log');
+  const cls = { approved: 'ok', done: 'ok', scanned: 'ok', failed: 'warn', 'turn-timeout': 'warn', left: 'warn', 'denied-unregistered': 'bad', 'denied-device': 'bad', blocked: 'bad', rejected: 'bad', expired: 'bad', cancelled: 'bad' };
+  box.innerHTML = (state.log || []).map(e => '<div class="log-line ' + (cls[e.code] || '') + '"><span class="t">[' + fmtTime(e.at) + ']</span> ' + esc(L[e.code] ? L[e.code](e.data || {}) : e.code) + '</div>').join('');
+  box.scrollTop = box.scrollHeight;
+}
+function tick() {
+  if (!state || state.status !== 'pending') return;
+  const rem = state.expiresAt - Date.now();
+  const el = document.getElementById('reqTtl');
+  el.textContent = '\u23F1 ' + t('reqTtl')(fmtMMSS(rem)); el.classList.toggle('ending', rem < 60000);
+  if (state.current && state.current.turnEndsAt) {
+    const r2 = state.current.turnEndsAt - Date.now();
+    const e2 = document.getElementById('turnTtl');
+    e2.textContent = t('turnTtl')(fmtMMSS(r2)); e2.classList.toggle('ending', r2 < 20000);
+  }
+}
+setInterval(tick, 1000);
+document.getElementById('btnCancel').onclick = async () => {
+  await fetch('/ma/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid, pcKey }) });
+};
+
+// ───── ③ 종료 ─────
+function renderEnd() {
+  show('viewEnd');
+  const b = document.getElementById('endBanner');
+  b.className = 'end-banner ' + state.status;
+  const E = t('end');
+  b.textContent = state.status === 'done' ? E.done(state.approved, state.required) : E[state.status];
+  document.getElementById('endSummary').innerHTML = t('summary')(Object.assign({}, state, { amount: esc(state.amount), payee: esc(state.payee) }));
+  const rows = state.approvers.filter(a => ['approved', 'rejected', 'blocked'].includes(a.state));
+  document.getElementById('endList').innerHTML = rows.map(apRow).join('');
+  sessionStorage.removeItem('vtk-ma-pc');
+}
+document.getElementById('btnNew').onclick = () => { rid = pcKey = phoneUrl = state = null; show('viewForm'); loadAdminInfo(); };
+
+// ───── 소켓 ─────
+socket.on('ma-state', (s) => {
+  if (!rid || s.rid !== rid) return;
+  const prevCur = state && state.current ? state.current.id + ':' + state.current.turnEndsAt : '';
+  state = s;
+  const nowCur = s.current ? s.current.id + ':' + s.current.turnEndsAt : '';
+  if (prevCur !== nowCur) resetPad();   // 차례가 바뀌거나 새 숫자판이면 입력판 초기화
+  renderState();
+});
+socket.on('ma-pad-reset', () => resetPad());
+socket.on('connect', () => { if (rid && pcKey) socket.emit('ma-join-pc', { rid, pcKey }); });
+
+// 새로고침해도 진행 중 요청을 이어서 표시
+(async function init() {
+  applyLanguage();
+  await loadAdminInfo();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('vtk-ma-pc') || 'null');
+    if (saved && saved.rid) {
+      const r = await fetch('/ma/request/' + saved.rid);
+      if (r.ok) {
+        const s = await r.json();
+        if (s.status === 'pending') { rid = saved.rid; pcKey = saved.pcKey; phoneUrl = saved.phoneUrl; state = s; socket.emit('ma-join-pc', { rid, pcKey }); showRun(); return; }
+      }
+      sessionStorage.removeItem('vtk-ma-pc');
+    }
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>

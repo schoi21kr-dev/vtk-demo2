@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VTK 승인자 등록</title>
+<style>
+  :root { --navy: #1E2761; --navy-dark: #0F1838; --amber: #D4A574; --amber-txt: #92400E; --text-muted: #64748B; --red: #991B1B; --red-bg: #FEE2E2; --green: #166534; --green-bg: #DCFCE7; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #EBEEF2; color: #1F2937; min-height: 100vh; padding: 10px; display: flex; align-items: center; justify-content: center; }
+  .phone-frame { max-width: 440px; width: 100%; background: #fff; border-radius: 24px; padding: 18px; box-shadow: 0 8px 24px rgba(30,41,59,0.15); border: 1px solid #E2E8F0; position: relative; }
+  .phone-frame::before { content: ''; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 80px; height: 6px; background: #D5DBE3; border-radius: 4px; }
+  .header { text-align: center; margin: 14px 0 12px; padding-bottom: 10px; border-bottom: 1px solid #E2E8F0; }
+  .lang-switch { display: flex; gap: 5px; justify-content: center; }
+  .lang-switch button { padding: 5px 14px; border: 1px solid #CBD5E1; background: transparent; color: #475569; border-radius: 6px; font-size: 17px; font-weight: bold; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
+  .lang-switch button.on { background: var(--amber); border-color: var(--amber); color: var(--navy-dark); }
+  h2 { text-align: center; color: var(--navy); font-size: 19px; margin-bottom: 6px; }
+  .sub { text-align: center; color: var(--text-muted); font-size: 13px; line-height: 1.6; margin-bottom: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; font-weight: bold; color: var(--amber-txt); margin-bottom: 6px; }
+  .field input { width: 100%; padding: 12px 14px; border: 2px solid var(--amber); border-radius: 8px; font-size: 18px; font-family: inherit; }
+  .field input.pin { letter-spacing: 10px; text-align: center; font-family: 'Consolas', monospace; }
+  .hint { font-size: 12px; color: var(--text-muted); margin-top: 5px; line-height: 1.5; }
+  .btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; font-family: inherit; margin-top: 6px; }
+  .btn-primary { background: var(--amber); color: var(--navy-dark); }
+  .btn-secondary { background: #EEF2F7; color: var(--navy); border: 1px solid #CBD5E1; }
+  .btn:disabled { opacity: .5; }
+  .err { background: var(--red-bg); color: var(--red); border-radius: 8px; padding: 10px 12px; font-size: 14px; margin: 8px 0; line-height: 1.5; display: none; }
+  .note { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; color: #475569; line-height: 1.6; margin-top: 12px; }
+  .msg { text-align: center; padding: 22px 6px; }
+  .msg .ic { font-size: 46px; margin-bottom: 10px; }
+  .msg p { font-size: 14px; color: var(--text-muted); line-height: 1.7; margin: 10px 0; }
+  .mode { display: inline-block; font-size: 12px; font-weight: bold; padding: 3px 10px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="phone-frame">
+  <div class="header"><div class="lang-switch"><button id="langKo" class="on">KO</button><button id="langEn">EN</button></div></div>
+  <div id="content"><div class="msg"><p id="loadingText">…</p></div></div>
+</div>
+<script>
+const TOKEN_KEY = 'vtk-ma-token';
+const params = new URLSearchParams(location.search);
+const CODE = params.get('e');
+const I18N = {
+  ko: {
+    loading: '불러오는 중…', title: '승인자 등록', sub: (a) => a + '의 승인자로 이 휴대폰을 등록합니다.',
+    modeName: { webauthn: 'WebAuthn(패스키) 방식', simple: '간편 등록 방식' },
+    nameLabel: '이름(별명)', nameHint: '실명 대신 별명을 써 주세요. 승인 이력에 이 이름이 남습니다.',
+    pinLabel: 'PIN 4자리', pin2Label: 'PIN 확인', pinHint: '승인할 때 이 PIN을 숫자 대신 위치로 입력합니다.',
+    btnEnroll: '등록', btnSimple: '간편 등록으로 진행',
+    already: (n) => '이 휴대폰은 이미 <b>' + n + '</b>(으)로 등록되어 있습니다. 새로 등록하면 바뀝니다.',
+    errName: '이름(별명)을 입력하세요.', errPin: 'PIN은 숫자 4자리입니다.', errPin2: '두 PIN이 다릅니다.',
+    errWebauthn: '이 휴대폰·브라우저에서 WebAuthn 등록이 되지 않았습니다. 화면 잠금(지문·PIN)이 설정되어 있는지 확인하거나, 간편 등록으로 진행하세요.',
+    errInApp: '카카오톡 같은 앱 안 브라우저에서는 WebAuthn이 동작하지 않을 수 있습니다. 기본 카메라 앱으로 다시 스캔해 Safari·Chrome에서 여세요.',
+    errServer: '등록하지 못했습니다: ',
+    expiredTitle: '등록 QR이 만료되었습니다', expiredMsg: '관리 화면에서 [승인자 추가]를 다시 눌러 새 QR을 스캔하세요.',
+    doneTitle: '등록 완료', doneMsg: (n) => '<b>' + n + '</b>님이 승인자로 등록되었습니다.<br>이제 PC 승인 화면의 QR을 이 휴대폰 카메라로 스캔하면 승인할 수 있습니다.',
+    passkeyNote: '시연이 끝나면 휴대폰 설정의 암호(패스키) 목록에서 "VTK Demo 2" 항목을 지울 수 있습니다.',
+    privacyNote: '서버에는 PIN 원문이 아니라 참조정보(해시)만 저장됩니다. 시연 후 관리자가 [전체 초기화]로 등록을 지웁니다.'
+  },
+  en: {
+    loading: 'Loading…', title: 'Approver registration', sub: (a) => 'Register this phone as an approver for ' + a + '.',
+    modeName: { webauthn: 'WebAuthn (passkey)', simple: 'Simple registration' },
+    nameLabel: 'Name (nickname)', nameHint: 'Please use a nickname. This name appears in the approval history.',
+    pinLabel: '4-digit PIN', pin2Label: 'Confirm PIN', pinHint: 'When approving, you enter this PIN by position instead of by digit.',
+    btnEnroll: 'Register', btnSimple: 'Continue with simple registration',
+    already: (n) => 'This phone is already registered as <b>' + n + '</b>. Registering again replaces it.',
+    errName: 'Enter a name (nickname).', errPin: 'The PIN must be 4 digits.', errPin2: 'The two PINs do not match.',
+    errWebauthn: 'WebAuthn registration did not work on this phone/browser. Check that a screen lock (fingerprint or PIN) is set, or continue with simple registration.',
+    errInApp: 'WebAuthn may not work in in-app browsers such as KakaoTalk. Scan again with the built-in camera app and open in Safari or Chrome.',
+    errServer: 'Registration failed: ',
+    expiredTitle: 'Registration QR expired', expiredMsg: 'Press [Add approver] again on the admin screen and scan the new QR.',
+    doneTitle: 'Registered', doneMsg: (n) => '<b>' + n + '</b> is now an approver.<br>Scan the QR on the PC approval screen with this phone\'s camera to approve.',
+    passkeyNote: 'After the demo you can delete the "VTK Demo 2" entry from your phone\'s passkey list.',
+    privacyNote: 'The server stores only a reference value (hash), not the PIN itself. The administrator deletes registrations with [Reset all] after the demo.'
+  }
+};
+let LANG = (function () {
+  const q = params.get('lang');
+  if (q === 'ko' || q === 'en') return q;
+  return (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en';
+})();
+const t = (k) => (I18N[LANG][k] !== undefined ? I18N[LANG][k] : I18N.ko[k]);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const b64uToBuf = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer; };
+const bufToB64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function post(url, body) { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.json(); }
+const content = () => document.getElementById('content');
+const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
+
+let info = null, existing = null, redraw = () => {}, form = { name: '', pin: '', pin2: '' }, done = null, showSimple = false, errMsg = '';
+
+function applyLanguage() {
+  document.documentElement.lang = LANG;
+  document.getElementById('langKo').classList.toggle('on', LANG === 'ko');
+  document.getElementById('langEn').classList.toggle('on', LANG === 'en');
+  const lt = document.getElementById('loadingText'); if (lt) lt.textContent = t('loading');
+  redraw();
+}
+document.getElementById('langKo').onclick = () => { keepForm(); LANG = 'ko'; applyLanguage(); };
+document.getElementById('langEn').onclick = () => { keepForm(); LANG = 'en'; applyLanguage(); };
+function keepForm() { ['name', 'pin', 'pin2'].forEach(k => { const el = document.getElementById('in_' + k); if (el) form[k] = el.value; }); }
+
+function formScreen() {
+  const mode = (info.mode === 'webauthn' && !showSimple) ? 'webauthn' : 'simple';
+  content().innerHTML = '<h2>' + t('title') + '</h2><div class="sub">' + esc(t('sub')(info.accountName[LANG])) + '</div>'
+    + '<div style="text-align:center"><span class="mode">' + t('modeName')[mode] + '</span></div>'
+    + (existing ? '<div class="note" style="margin:0 0 12px">' + t('already')(esc(existing)) + '</div>' : '')
+    + '<div class="field"><label>' + t('nameLabel') + '</label><input id="in_name" maxlength="20" autocomplete="off"><div class="hint">' + t('nameHint') + '</div></div>'
+    + '<div class="field"><label>' + t('pinLabel') + '</label><input id="in_pin" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></div>'
+    + '<div class="field"><label>' + t('pin2Label') + '</label><input id="in_pin2" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"><div class="hint">' + t('pinHint') + '</div></div>'
+    + '<div class="err" id="err"></div>'
+    + '<button class="btn btn-primary" id="btnEnroll">' + t('btnEnroll') + '</button>'
+    + (mode === 'webauthn' && showSimpleOffer ? '<button class="btn btn-secondary" id="btnSimple">' + t('btnSimple') + '</button>' : '')
+    + '<div class="note">' + t('privacyNote') + '</div>';
+  ['name', 'pin', 'pin2'].forEach(k => { document.getElementById('in_' + k).value = form[k]; });
+  document.getElementById('btnEnroll').onclick = () => submit(mode);
+  const bs = document.getElementById('btnSimple'); if (bs) bs.onclick = () => { keepForm(); showSimple = true; errMsg = ''; formScreen(); };
+  if (errMsg) showErr(errMsg);
+}
+let showSimpleOffer = false;
+function showErr(m) { errMsg = m; const e = document.getElementById('err'); if (e) { e.innerHTML = m; e.style.display = 'block'; } }
+
+async function submit(mode) {
+  keepForm();
+  errMsg = '';
+  const name = form.name.trim(), pin = form.pin, pin2 = form.pin2;
+  if (!name) return showErr(t('errName'));
+  if (!/^\d{4}$/.test(pin)) return showErr(t('errPin'));
+  if (pin !== pin2) return showErr(t('errPin2'));
+  const btn = document.getElementById('btnEnroll'); btn.disabled = true;
+  try {
+    let body = { e: CODE, name, pin, mode: 'simple' };
+    if (mode === 'webauthn') {
+      if (!window.PublicKeyCredential || !navigator.credentials) throw { webauthn: true };
+      const o = await post('/ma/enroll/options', { e: CODE, name });
+      if (o.error === 'expired') return expired();
+      if (o.error) throw new Error(o.error);
+      let cred;
+      try {
+        cred = await navigator.credentials.create({ publicKey: {
+          challenge: b64uToBuf(o.challenge),
+          rp: { id: o.rpId, name: o.rpName },
+          user: { id: b64uToBuf(o.userId), name: name, displayName: name },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+          attestation: 'none', timeout: 60000
+        } });
+      } catch (e) { throw { webauthn: true }; }
+      body = { e: CODE, name, pin, mode: 'webauthn', cid: o.cid, credId: bufToB64u(cred.rawId),
+        clientDataJSON: bufToB64u(cred.response.clientDataJSON), attestationObject: bufToB64u(cred.response.attestationObject) };
+    }
+    const d = await post('/ma/enroll/complete', body);
+    if (d.error === 'expired') return expired();
+    if (d.error === 'webauthn' || d.error === 'challenge') throw { webauthn: true };
+    if (d.error) throw new Error(d.error);
+    localStorage.setItem(TOKEN_KEY, d.token);
+    done = d.approver;
+    redraw = doneScreen; doneScreen();
+  } catch (e) {
+    btn.disabled = false;
+    if (e && e.webauthn) { showSimpleOffer = true; formScreen(); showErr(inApp ? t('errInApp') : t('errWebauthn')); }
+    else showErr(t('errServer') + esc(e.message || e));
+  }
+}
+function doneScreen() {
+  content().innerHTML = '<div class="msg"><div class="ic">✅</div><h2>' + t('doneTitle') + '</h2><p>' + t('doneMsg')(esc(done.name)) + '</p>'
+    + '<span class="mode">' + t('modeName')[done.mode] + '</span>'
+    + (done.mode === 'webauthn' ? '<div class="note">' + t('passkeyNote') + '</div>' : '') + '</div>';
+}
+function expired() { redraw = () => { content().innerHTML = '<div class="msg"><div class="ic">⌛</div><h2>' + t('expiredTitle') + '</h2><p>' + t('expiredMsg') + '</p></div>'; }; redraw(); }
+
+(async function init() {
+  applyLanguage();
+  if (!CODE) return expired();
+  try { info = await (await fetch('/ma/enroll/info?e=' + encodeURIComponent(CODE))).json(); } catch (_) { return expired(); }
+  if (info.error) return expired();
+  const tk = localStorage.getItem(TOKEN_KEY);
+  if (tk) { try { const h = await post('/ma/hello', { token: tk }); if (h.approver) existing = h.approver.name; } catch (_) {} }
+  if (inApp && info.mode === 'webauthn') { showSimpleOffer = true; }
+  redraw = formScreen; formScreen();
+  if (inApp && info.mode === 'webauthn') showErr(t('errInApp'));
+})();
+</script>
+</body>
+</html>
