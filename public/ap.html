@@ -112,7 +112,7 @@ const I18N = {
     guideTitle: 'QR 코드를 스캔하세요', guideMsg: '휴대폰 카메라로 PC 화면의 QR 코드를 촬영하세요.',
     waitTitle: '다음 차례입니다', waitMsg: (p) => '앞 승인자가 PC에서 입력하고 있습니다.' + (p > 1 ? '<br>대기 순서: ' + p + '번째' : '') + '<br>차례가 되면 숫자판이 자동으로 나타납니다.',
     padNote: 'PC 입력판에서 PIN 숫자의 <b>위치</b>를 순서대로 누르세요.<br>이 숫자판은 지금 차례인 나에게만 보입니다.',
-    demoPin: '체험용 PIN <b>1357</b>', turnTtl: (m) => '입력 제한 ' + m, failsLeft: (f, m) => 'PIN 불일치 ' + f + '회 (최대 ' + m + '회)',
+    demoPin: '체험용 PIN <b>2468</b>', turnTtl: (m) => '입력 제한 ' + m, failsLeft: (f, m) => 'PIN 불일치 ' + f + '회 (최대 ' + m + '회)',
     okBanner: '✓ 승인 완료', ngBanner: '✗ PIN 불일치<br><small>새 숫자판으로 다시 입력하세요</small>',
     blockedBanner: '✗ 실패 횟수 초과<br><small>이 요청에서는 승인할 수 없습니다</small>',
     alreadyTitle: '이미 승인 완료', alreadyMsg: '이 요청에는 이미 승인하셨습니다. 중복 승인은 할 수 없습니다.',
@@ -142,7 +142,7 @@ const I18N = {
     guideTitle: 'Scan the QR code', guideMsg: 'Scan the QR code on the PC screen with your phone camera.',
     waitTitle: 'You are next', waitMsg: (p) => 'Another approver is entering on the PC.' + (p > 1 ? '<br>Position in line: ' + p : '') + '<br>Your keypad appears automatically when it is your turn.',
     padNote: 'Tap the <b>positions</b> of your PIN digits on the PC input pad, in order.<br>Only you, the current approver, see this keypad.',
-    demoPin: 'Demo PIN <b>1357</b>', turnTtl: (m) => 'Input time left ' + m, failsLeft: (f, m) => 'PIN mismatch ' + f + ' (max ' + m + ')',
+    demoPin: 'Demo PIN <b>2468</b>', turnTtl: (m) => 'Input time left ' + m, failsLeft: (f, m) => 'PIN mismatch ' + f + ' (max ' + m + ')',
     okBanner: '✓ Approved', ngBanner: '✗ PIN mismatch<br><small>Try again with the new keypad</small>',
     blockedBanner: '✗ Too many attempts<br><small>You cannot approve this request</small>',
     alreadyTitle: 'Already approved', alreadyMsg: 'You have already approved this request. Duplicate approval is not allowed.',
@@ -284,7 +284,7 @@ function showEnded() {
 function turnScreen() {
   const cellDigit = new Array(12).fill(null);
   for (let d = 0; d < 10; d++) cellDigit[NUMERIC_INDICES[turn.pi[d]]] = d;
-  let html = (me && me.demo ? '<div class="demo-hint">' + t('demoNo') + '<b>1357</b></div>' : '')
+  let html = (me && me.demo ? '<div class="demo-hint">' + t('demoNo') + '<b>2468</b></div>' : '')
     + (Date.now() < ngUntil ? '<div class="banner ng" style="margin:0 0 10px;font-size:16px;padding:12px">' + t('ngBanner') + '</div>' : '')
     + '<div class="pad-b">';
   for (let i = 0; i < 12; i++) html += (i === 9 || i === 11) ? '<div class="b-cell empty"></div>' : '<div class="b-cell">' + cellDigit[i] + '</div>';

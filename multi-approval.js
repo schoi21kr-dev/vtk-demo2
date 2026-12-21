@@ -61,7 +61,7 @@ module.exports = function setupMultiApproval(app, io) {
   const REQUEST_TTL_MS = 10 * 60 * 1000;   // 승인 요청 유효 시간(10분)
   const TURN_TTL_MS = 90 * 1000;           // 한 승인자의 입력 차례 제한(90초)
   const MAX_FAILS = 5;
-  const DEMO_PIN = '1357';                 // 체험용 승인자 PIN(기존 데모 2의 demo-user와 같은 번호)                     // 승인자별 PIN 실패 허용 횟수(요청 1건 기준)
+  const DEMO_PIN = '2468';                 // 보안 모드 '체험용으로 바로 등록' 승인자 PIN(admin 계정 번호, 12/21 대표 결정)                     // 승인자별 PIN 실패 허용 횟수(요청 1건 기준)
   const ENROLL_TTL_MS = 10 * 60 * 1000;    // 현장 등록 QR 유효 시간(10분)
   const HISTORY_MAX = 50;
   const NUMERIC_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]; // 3×4 판에서 숫자가 들어가는 칸(9·11 제외)
@@ -501,7 +501,7 @@ module.exports = function setupMultiApproval(app, io) {
     let { name, pin } = req.body || {};
     const ec = enrollCodes.get(e);
     if (!ec || Date.now() > ec.expiresAt) return res.json({ error: 'expired' });
-    if (demo) { name = guestName(); pin = DEMO_PIN; }   // 체험용: 이름 자동, PIN 1357 고정
+    if (demo) { name = guestName(); pin = DEMO_PIN; }   // 체험용: 이름 자동, PIN 2468 고정
     const nm = cleanName(name);
     if (!nm) return res.json({ error: 'name' });
     if (!new RegExp('^\\d{' + PIN_LEN + '}$').test(String(pin || ''))) return res.json({ error: 'pin' });
@@ -572,7 +572,7 @@ module.exports = function setupMultiApproval(app, io) {
   });
 
   // ═════════════ 체험 모드 다중 승인 (등록 없이 · 데모 1식 두 자리 세션 확인 번호) ═════════════
-  // PC에 QR + 두 자리 확인 번호 → 참여자가 스캔해 후보 3개 중 같은 번호 선택 → 그 사람 휴대폰에 VNK + 임시번호(1357)
+  // PC에 QR + 두 자리 확인 번호 → 참여자가 스캔해 후보 3개 중 같은 번호 선택 → 그 사람 휴대폰에 VNK + 임시번호
   // → PC VIK로 위치 입력 → 승인. 참여자마다 확인 번호가 새로 바뀌고, 필요 인원이 모두 승인하면 최종 승인.
   const TRIAL_TURN_MS = 60 * 1000;       // 참여자 1명 입력 제한(1분)
   const trials = new Map();              // rid → trial request
@@ -611,9 +611,14 @@ module.exports = function setupMultiApproval(app, io) {
     emitAdmin();
     io.to(`tr-req-${r.rid}`).emit('tr-ended', { status });
   }
-  function trialStartTurn(r, did, name, fails) {
+  // 체험 모드 임시번호: 참여자(스캔)마다 새로 — 숫자가 겹치지 않는 4자리, 1234 같은 연속 번호 제외(데모 1 사용성 연구와 같은 규칙)
+  function trialPin() {
+    for (;;) { const d = generatePi().slice(0, 4).join(''); if (!'0123456789'.includes(d) && !'9876543210'.includes(d)) return d; }
+  }
+  function trialStartTurn(r, did, name, fails, keepPin) {
     const endsAt = Date.now() + TRIAL_TURN_MS;
     const pi = generatePi();
+    const pin = keepPin || trialPin();   // 같은 차례에서 다시 입력할 때는 같은 임시번호
     const timer = setTimeout(() => {
       if (!r.current || r.current.did !== did || r.status !== 'pending') return;
       r.current = null; trialNewCode(r);
@@ -622,10 +627,10 @@ module.exports = function setupMultiApproval(app, io) {
       io.to(`tr-req-${r.rid}`).emit('tr-free');
       trialEmit(r);
     }, TRIAL_TURN_MS);
-    r.current = { did, name, pi, endsAt, timer, fails: fails || 0 };
+    r.current = { did, name, pi, pin, endsAt, timer, fails: fails || 0 };
     reqLog(r, 'turn', { name });
     io.to(`tr-pc-${r.rid}`).emit('ma-pad-reset');
-    return { pi, turnEndsAt: endsAt, fails: fails || 0, maxFails: MAX_FAILS, hint: DEMO_PIN, name };
+    return { pi, turnEndsAt: endsAt, fails: fails || 0, maxFails: MAX_FAILS, hint: pin, name };
   }
   function trialLive(rid) {
     const r = trials.get(rid);
@@ -670,7 +675,7 @@ module.exports = function setupMultiApproval(app, io) {
     const mine = r.done.find(x => x.did === did);
     if (mine) return res.json({ error: mine.state === 'approved' ? 'already' : 'blocked', name: mine.name, state: info });
     if (r.current && r.current.did !== did) return res.json({ wait: true, state: info });
-    if (r.current && r.current.did === did) return res.json({ turn: { pi: r.current.pi, turnEndsAt: r.current.endsAt, fails: r.current.fails, maxFails: MAX_FAILS, hint: DEMO_PIN, name: r.current.name }, state: info });
+    if (r.current && r.current.did === did) return res.json({ turn: { pi: r.current.pi, turnEndsAt: r.current.endsAt, fails: r.current.fails, maxFails: MAX_FAILS, hint: r.current.pin, name: r.current.name }, state: info });
     res.json({ candidates: r.candidates, state: info });
   });
   // 확인 번호 선택 → 맞으면 그 참여자 차례 시작(전용 숫자판 + 임시번호)
@@ -681,7 +686,7 @@ module.exports = function setupMultiApproval(app, io) {
     if (!r || n !== r.nonce || !did) return res.json({ error: 'noRequest' });
     if (r.status !== 'pending') return res.json({ error: 'ended', status: r.status });
     if (r.done.find(x => x.did === did)) return res.json({ error: 'already' });
-    if (r.current) return res.json(r.current.did === did ? { ok: true, turn: { pi: r.current.pi, turnEndsAt: r.current.endsAt, fails: r.current.fails, maxFails: MAX_FAILS, hint: DEMO_PIN, name: r.current.name } } : { wait: true });
+    if (r.current) return res.json(r.current.did === did ? { ok: true, turn: { pi: r.current.pi, turnEndsAt: r.current.endsAt, fails: r.current.fails, maxFails: MAX_FAILS, hint: r.current.pin, name: r.current.name } } : { wait: true });
     if (Number(pick) !== r.code) { reqLog(r, 'mismatch'); trialEmit(r); return res.json({ ok: false, mismatch: true }); }
     const name = r.names[did] || (r.names[did] = ('참여자 ' + (++r.seq)));
     reqLog(r, 'matched', { name });
@@ -689,7 +694,7 @@ module.exports = function setupMultiApproval(app, io) {
     trialEmit(r);
     res.json({ ok: true, turn });
   });
-  // PC(VIK) 좌표 제출 → 현재 참여자의 숫자판으로 되돌려 임시번호(1357)와 비교
+  // PC(VIK) 좌표 제출 → 현재 참여자의 숫자판으로 되돌려 임시번호와 비교
   app.post('/ma/trial/submit', (req, res) => {
     const { rid, pcKey, cSequence } = req.body || {};
     const r = trialLive(rid);
@@ -701,7 +706,7 @@ module.exports = function setupMultiApproval(app, io) {
     const cellLayout = new Array(12).fill(null);
     for (let d = 0; d < 10; d++) cellLayout[NUMERIC_INDICES[cur.pi[d]]] = d;
     const digits = cSequence.map(i => (Number.isInteger(i) && i >= 0 && i < 12) ? cellLayout[i] : null);
-    const ok = !digits.includes(null) && digits.join('') === DEMO_PIN;
+    const ok = !digits.includes(null) && digits.join('') === cur.pin;
     clearTimeout(cur.timer);
     r.current = null;   // 사용한 숫자판 폐기
     let blocked = false, fails = cur.fails;
@@ -721,7 +726,7 @@ module.exports = function setupMultiApproval(app, io) {
         trialNewCode(r); io.to(`tr-req-${rid}`).emit('tr-free');
       } else {
         reqLog(r, 'failed', { name: cur.name, fails });
-        const turn = trialStartTurn(r, cur.did, cur.name, fails);
+        const turn = trialStartTurn(r, cur.did, cur.name, fails, cur.pin);
         io.to(`tr-ph-${rid}-${cur.did}`).emit('tr-result', { ok: false, fails, maxFails: MAX_FAILS, turn });
       }
     }
