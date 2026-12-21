@@ -116,8 +116,8 @@ function sha256(text) { return crypto.createHash('sha256').update(text).digest('
 app.get('/health', (req, res) => res.json({ status: 'ok', timestamp: Date.now() }));
 
 // 허브(런처) 화면 / 휴대폰 스캔 화면 (기존 '/'·'/m.html' 흐름은 그대로)
-app.get('/hub', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hub.html')));
-app.get('/scan', (req, res) => res.sendFile(path.join(__dirname, 'public', 'scan.html')));
+// 허브는 쓰지 않음(12/21) — 예전 인쇄물 QR(/hub, /scan)로 들어와도 데모 2 첫 화면으로
+app.get(['/hub', '/hub.html', '/scan', '/scan.html'], (req, res) => res.redirect('/' + (req.query.lang ? '?lang=' + encodeURIComponent(req.query.lang) : '')));
 
 // 사용자 등록 (시연용)
 app.post('/register', (req, res) => {
@@ -285,7 +285,7 @@ io.on('connection', (socket) => {
   socket.on('hub-session-ready', ({ hubId, mobileUrl }) => { if (hubId && mobileUrl) { hubReady.set(hubId, { mobileUrl, at: Date.now() }); io.to(`hub-${hubId}`).emit('hub-go', { mobileUrl }); console.log(`[Hub] 디스플레이 세션 준비 → 휴대폰(${hubId}) 인증 화면 이동`); } });
   // 홈(집) 버튼: 눌린 기기가 요청 → 같은 세션의 PC는 허브 화면으로, 휴대폰은 카메라(재스캔)로 전환
   // 홈(집) 버튼: 데모 재시작 — PC가 새 세션을 만들어 '휴대폰 연결됨' 표시 후, 기존 휴대폰을 새 세션 승인(로그인 요청)화면으로 보냄
-  // 홈(집) 버튼: 첫 화면으로 — PC는 허브 런처(/hub), 휴대폰은 '카메라로 스캔' 안내 화면으로
+  // 홈(집) 버튼: PC는 데모 2 첫 화면(/), 휴대폰은 '카메라로 스캔' 안내 화면으로
   socket.on('home-hub', ({ sid }) => { if (sid) { io.to(`pc-${sid}`).emit('pc-to-hub'); io.to(`mobile-${sid}`).emit('mobile-to-scan'); console.log(`[Home] 홈 → PC(${sid}) 허브 첫화면 + 휴대폰 스캔 안내`); } });
   // 휴대폰 '확인'(로그인 승인) → PC를 입력 화면으로 전환 (확인 후에만 전환)
   socket.on('confirm-login', ({ sid }) => { if (sid) { const s = sessions.get(sid); if (s) s.qrUsed = true; io.to(`pc-${sid}`).emit('mobile-paired'); } });
@@ -343,7 +343,7 @@ setInterval(() => {
 }, 5 * 60 * 1000);
 
 // 다자 승인(위임 승인 · 다중 순차 승인) 확장 — /approve(PC), /admin(관리), /ap.html·/enroll.html(휴대폰)
-// 기존 데모 2 흐름(/, /hub, /m.html)과 주소·소켓 이벤트가 겹치지 않음
+// 기존 데모 2 흐름(/login.html, /m.html)과 주소·소켓 이벤트가 겹치지 않음
 require('./multi-approval')(app, io);
 
 const PORT = process.env.PORT || 3000;

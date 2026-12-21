@@ -64,7 +64,7 @@
 <div class="container">
   <div class="header">
     <h1 id="appTitle">다중 승인 · 관리 화면</h1>
-    <div class="lang-switch"><button id="langKo" class="on">KO</button><button id="langEn">EN</button><a id="goApprove" class="go" href="/approve">승인 화면 →</a></div>
+    <div class="lang-switch"><button id="langKo" class="on">KO</button><button id="langEn">EN</button><a id="goApprove" class="go" href="/">데모 2 첫 화면 →</a></div>
   </div>
   <div class="warn" id="persistWarn" style="display:none;"></div>
   <div class="grid">
@@ -103,7 +103,7 @@
 const socket = io();
 const I18N = {
   ko: {
-    appTitle: '다중 승인 · 관리 화면', goApprove: '승인 화면 →', setTitle: '계정 설정', acct: '계정', req: '필요 승인 인원', reqSub: '1명 = 위임 승인',
+    appTitle: '다중 승인 · 관리 화면', goApprove: '데모 2 첫 화면 →', setTitle: '계정 설정', acct: '계정', req: '필요 승인 인원', reqSub: '1명 = 위임 승인',
     reqOpt: (n) => n === 1 ? '1명 (위임 승인)' : n + '명', mode: '등록 방식', modeSub: 'WebAuthn이 안 되는 휴대폰은 간편 등록으로 자동 안내', simple: '간편 등록',
     listTitle: '승인자 목록', btnAdd: '승인자 추가', qrCap: '참석자가 휴대폰 기본 카메라 앱으로 스캔해 이름(별명)과 PIN을 정합니다.<br>여러 명이 같은 QR로 차례로 등록할 수 있습니다.',
     close: '닫기', qrTtl: (m) => '등록 QR 유효 ' + m, thName: '이름', thMode: '방식', thTime: '등록 시각', thPreset: '사전 등록',
@@ -126,7 +126,7 @@ const I18N = {
     locale: 'ko-KR'
   },
   en: {
-    appTitle: 'Multi-approval · Admin', goApprove: 'Approval screen →', setTitle: 'Account settings', acct: 'Account', req: 'Required approvals', reqSub: '1 = delegated approval',
+    appTitle: 'Multi-approval · Admin', goApprove: 'Demo 2 home →', setTitle: 'Account settings', acct: 'Account', req: 'Required approvals', reqSub: '1 = delegated approval',
     reqOpt: (n) => n === 1 ? '1 (delegated)' : String(n), mode: 'Registration method', modeSub: 'Phones without WebAuthn are offered simple registration', simple: 'Simple',
     listTitle: 'Approvers', btnAdd: 'Add approver', qrCap: 'Attendees scan with the phone\'s built-in camera and set a nickname and PIN.<br>Several people can register with the same QR, one after another.',
     close: 'Close', qrTtl: (m) => 'Registration QR valid ' + m, thName: 'Name', thMode: 'Method', thTime: 'Registered', thPreset: 'Pre-registered',
@@ -164,7 +164,7 @@ let S = null, enroll = null, armedDel = null, armedReset = false;
 function applyLanguage() {
   document.documentElement.lang = LANG; document.title = t('appTitle');
   document.getElementById('appTitle').textContent = t('appTitle');
-  const g = document.getElementById('goApprove'); g.textContent = t('goApprove'); g.href = '/approve?lang=' + LANG;
+  const g = document.getElementById('goApprove'); g.textContent = t('goApprove'); g.href = '/?lang=' + LANG;   // 홈 → 데모 2 첫 화면
   document.querySelectorAll('[data-i18n]').forEach(el => { const v = t(el.dataset.i18n); if (typeof v === 'string') el.innerHTML = v; });
   document.getElementById('langKo').classList.toggle('on', LANG === 'ko');
   document.getElementById('langEn').classList.toggle('on', LANG === 'en');
