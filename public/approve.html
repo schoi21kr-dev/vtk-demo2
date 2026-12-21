@@ -299,7 +299,7 @@ function applyLanguage() {
   document.getElementById('langKo').classList.toggle('on', LANG === 'ko');
   document.getElementById('langEn').classList.toggle('on', LANG === 'en');
   document.getElementById('btnAdmin').href = '/admin?lang=' + LANG;
-  document.getElementById('btnHub').href = '/hub?lang=' + LANG;
+  document.getElementById('btnHub').href = '/?lang=' + LANG;   // 홈 → 데모 2 첫 화면
   const a = document.getElementById('inAmount'), p = document.getElementById('inPayee');
   const defs = [I18N.ko.defAmount, I18N.en.defAmount, I18N.ko.defPayee, I18N.en.defPayee, ''];
   if (defs.includes(a.value)) a.value = t('defAmount');

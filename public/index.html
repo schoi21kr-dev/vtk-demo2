@@ -415,7 +415,12 @@ function setLanguage(l) { LANG = l; const u = new URL(location.href); u.searchPa
 document.getElementById('langKo').onclick = () => setLanguage('ko');
 document.getElementById('langEn').onclick = () => setLanguage('en');
 // admin 계정 = 보안 모드(등록된 승인자만) → 보안 모드 승인 화면으로
-document.getElementById('btnHub').onclick = () => { location.href = '/hub?lang=' + LANG; };
+// 홈 → 허브가 아니라 데모 2 첫 화면(체험 모드, 새 요청)으로
+document.getElementById('btnHub').onclick = () => {
+  if (acct !== 'demo-user') { acct = 'demo-user'; localStorage.setItem('vtk-d2-acct', acct); }
+  closeEnroll(); document.getElementById('logModal').style.display = 'none';
+  applyLanguage(); startRequest();
+};
 
 // admin(보안)에서는 등록 승인자 수보다 많이 요구할 수 없음
 function effRequired() { return isAdmin() ? Math.max(1, Math.min(required, approverCount || 1)) : required; }

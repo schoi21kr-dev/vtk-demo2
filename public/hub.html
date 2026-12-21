@@ -74,7 +74,7 @@ function applyLang(){
 }
 document.getElementById('langKo').onclick=()=>{ LANG='ko'; const u=new URL(location.href); u.searchParams.set('lang','ko'); history.replaceState(null,'',u); applyLang(); };
 document.getElementById('langEn').onclick=()=>{ LANG='en'; const u=new URL(location.href); u.searchParams.set('lang','en'); history.replaceState(null,'',u); applyLang(); };
-document.getElementById('btnHub').onclick=()=>{ location.href='/hub?lang='+LANG; };   // 집(홈) → 허브 첫 화면으로 새로 시작
+document.getElementById('btnHub').onclick=()=>{ location.href='/?lang='+LANG; };   // 집(홈) → 데모 2 첫 화면
 function joinHub(){ socket.emit('join-hub',{ hubId }); }
 socket.on('connect', joinHub); joinHub();
 socket.on('hub-paired', () => {
