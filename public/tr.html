@@ -113,6 +113,7 @@ const I18N = {
     btnCancel: '취소', pwNotice: '현재 임시번호는 <b>****</b>로 설정되어 있습니다.', oneTime: (m) => '🔒 1회용 · 입력 시간 ' + m,
     tempNo: '임시번호', expTtl: (m) => '🔒 1회용 · ' + m + ' 후 만료',
     cancelTitle: '참여를 취소했습니다', cancelMsg: '다시 참여하려면 아래 버튼을 누르거나 PC 화면의 QR을 다시 스캔하세요.',
+    guideMsg: '휴대폰 카메라로 PC 화면의 새 QR 코드를 촬영하세요.',
     homeTitle: 'QR 코드를 스캔하세요', homeMsg: '휴대폰 카메라로 PC 화면의 QR 코드를 촬영하면 다시 참여할 수 있습니다.', mismatch: '번호가 일치하지 않습니다. PC 화면의 번호를 다시 확인하세요.',
     waitTitle: '다른 참여자가 입력 중입니다', waitMsg: '앞 참여자의 승인이 끝나면 번호 선택 화면이 자동으로 나타납니다.<br>PC 화면에 새 확인 번호가 뜰 때까지 기다려 주세요.',
     padNote: 'PC 입력판에서 임시번호 숫자의 <b>위치</b>를 순서대로 누르세요.<br>이 숫자판은 지금 차례인 나에게만 보입니다.',
@@ -133,6 +134,7 @@ const I18N = {
     btnCancel: 'Cancel', pwNotice: 'The temporary PIN is set to <b>****</b>.', oneTime: (m) => '🔒 One-time · input time ' + m,
     tempNo: 'Temp No.', expTtl: (m) => '🔒 One-time · expires in ' + m,
     cancelTitle: 'You left this approval', cancelMsg: 'To join again, tap below or scan the QR on the PC screen again.',
+    guideMsg: 'Scan the new QR code on the PC screen with your phone camera.',
     homeTitle: 'Scan the QR code', homeMsg: 'Scan the QR code on the PC screen with your phone camera to join again.', mismatch: 'The number does not match. Check the PC screen again.',
     waitTitle: 'Another participant is entering', waitMsg: 'The number screen appears automatically when the previous participant finishes.<br>Wait for a new code on the PC screen.',
     padNote: 'Tap the <b>positions</b> of the temporary PIN digits on the PC input pad, in order.<br>Only you, the current participant, see this keypad.',
@@ -177,7 +179,7 @@ async function join() {
   try { d = await post('/ma/trial/join'); } catch (e) { return setScreen('noreq', () => msgScreen('⚠️', t('noReqTitle'), t('noReqMsg'))); }
   if (d.state) state = d.state;
   if (d.error === 'noRequest') return setScreen('noreq', () => msgScreen('⚠️', t('noReqTitle'), t('noReqMsg')));
-  if (d.error === 'ended') { endedStatus = d.status; return setScreen('ended', endedScreen); }
+  if (d.error === 'ended') { endedStatus = d.status; return showEnded(); }
   if (d.error === 'already') { setName(d.name); return setScreen('already', () => msgScreen('✅', t('alreadyTitle'), t('alreadyMsg'))); }
   if (d.error === 'blocked') { setName(d.name); return setScreen('blocked', () => { content().innerHTML = '<div class="banner ng">' + t('blockedBanner') + '</div>'; }); }
   if (d.turn) { turn = d.turn; setName(turn.name); return setScreen('turn', turnScreen); }
@@ -244,6 +246,13 @@ function tick() {
   el.textContent = t('expTtl')(fmtMMSS(rem)); el.classList.toggle('ending', rem < 20000);
 }
 setInterval(tick, 1000);
+// 끝난 뒤 5초 지나면 데모 1처럼 'QR 스캔' 안내 화면으로
+let guideTimer = null;
+function showEnded() {
+  setScreen('ended', endedScreen);
+  clearTimeout(guideTimer);
+  guideTimer = setTimeout(() => { if (screen === 'ended') setScreen('guide', () => msgScreen('📷', t('homeTitle'), t('guideMsg'))); }, 5000);
+}
 function endedScreen() { content().innerHTML = '<div class="banner ' + (endedStatus === 'done' ? 'ok' : 'ng') + '">' + (t('ended')[endedStatus] || '') + '</div>'; }
 
 socket.on('tr-state', (s) => { state = s; if (screen === 'match') matchScreen(); });
@@ -262,9 +271,9 @@ socket.on('tr-timeout', () => {
 });
 socket.on('tr-ended', (d) => {
   endedStatus = d.status;
-  if (screen === 'already' || screen === 'noreq' || screen === 'blocked') return;
-  if (screen === 'ok') { setTimeout(() => setScreen('ended', endedScreen), 1500); return; }
-  setScreen('ended', endedScreen);
+  if (screen === 'already' || screen === 'noreq' || screen === 'guide') return;
+  if (screen === 'ok') { setTimeout(() => showEnded(), 1500); return; }
+  showEnded();
 });
 function joinRoom() { socket.emit('tr-join-phone', { rid: RID, n: NONCE, did: DID }); }
 socket.on('connect', joinRoom);
