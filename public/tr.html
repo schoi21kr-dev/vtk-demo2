@@ -108,9 +108,8 @@ const socket = io();
 const NUMERIC_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10];
 const params = new URLSearchParams(location.search);
 const RID = params.get('r'), NONCE = params.get('n');
-// 이 휴대폰 브라우저 표시(같은 휴대폰의 중복 승인 방지용)
-let DID = localStorage.getItem('vtk-tr-did');
-if (!DID) { DID = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('vtk-tr-did', DID); }
+// 데모이므로 같은 휴대폰도 여러 번 승인 가능(12/21 대표 요청): QR을 스캔해 화면을 열 때마다 새 참여자로 취급
+const DID = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 const I18N = {
   ko: {
     loading: '서버에 연결 중...', who: (n) => '<b>' + n + '</b> · 체험 모드', part: (k) => '참여자 ' + k,
