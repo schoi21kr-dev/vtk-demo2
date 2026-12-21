@@ -284,7 +284,7 @@ const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString(t('locale'), { hour
 const fmtMMSS = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
 let rid = null, pcKey = null, phoneUrl = null, state = null, adminInfo = null;
-let formMode = 'trial', runMode = 'trial';
+let formMode = new URLSearchParams(location.search).get('mode') === 'secure' ? 'secure' : 'trial', runMode = formMode;
 const API = () => runMode === 'trial' ? { req: '/ma/trial/request', get: '/ma/trial/request/', submit: '/ma/trial/submit', cancel: '/ma/trial/cancel', join: 'tr-join-pc' } : { req: '/ma/request', get: '/ma/request/', submit: '/ma/submit', cancel: '/ma/cancel', join: 'ma-join-pc' };
 // 체험 모드 참여자 이름(서버는 '참여자 N')을 현재 언어로
 const dispName = (n) => { const m = /^참여자 (\d+)$/.exec(String(n || '')); return m ? t('partName')(m[1]) : n; };
