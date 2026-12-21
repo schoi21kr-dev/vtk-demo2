@@ -291,6 +291,7 @@ module.exports = function setupMultiApproval(app, io) {
       createdAt: Date.now(), expiresAt: Date.now() + REQUEST_TTL_MS,
       results: {}, fails: {}, queue: [], current: null, names: {},
       viewing: new Set(), participants: new Map(), log: [], matched: new Set(),
+      pcId: (typeof (req.body || {}).pcId === 'string' && /^[a-f0-9]{8,40}$/.test(req.body.pcId)) ? req.body.pcId : null,
       pcInfo: { device: parseUA(req.headers['user-agent']), ip: maskIp(clientIpOf(req)) }
     };
     r.code = genCode(); r.candidates = trialCandidates(r.code);   // 데모 1식 두 자리 세션 확인 번호
@@ -360,14 +361,23 @@ module.exports = function setupMultiApproval(app, io) {
   });
 
   app.post('/ma/cancel', (req, res) => {
-    const { rid, pcKey } = req.body || {};
+    const { rid, pcKey, home } = req.body || {};
     const r = liveRequest(rid);
     if (!r || pcKey !== r.pcKey) return res.status(403).json({ error: 'notPc' });
+    // home: PC 홈으로 새로 시작 → 이 요청의 승인자 휴대폰들은 카메라 스캔 화면으로
     if (r.status === 'pending') {
       reqLog(r, 'cancelled'); finish(r, 'cancelled');
-      io.to(`ma-req-${rid}`).emit('ma-ended', { status: 'cancelled' });
+      io.to(`ma-req-${rid}`).emit('ma-ended', home ? { status: 'cancelled', home: true } : { status: 'cancelled' });
       emitState(r);
-    }
+    } else if (home) io.to(`ma-req-${rid}`).emit('ma-ended', { status: r.status, home: true });
+    res.json({ ok: true });
+  });
+  // 승인자 휴대폰 홈 → 그 요청을 띄운 PC를 (admin 계정 그대로) 첫 화면 새 요청으로
+  app.post('/ma/home', (req, res) => {
+    const { rid, pt } = req.body || {};
+    const r = requests.get(rid);
+    if (!r || !r.participants.has(pt)) return res.status(404).json({ error: 'noRequest' });
+    if (r.pcId) io.to(`trpc-${r.pcId}`).emit('tr-home');
     res.json({ ok: true });
   });
 

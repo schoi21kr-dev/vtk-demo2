@@ -74,6 +74,12 @@
   .demo-hint b { font-size: 22px; letter-spacing: 3px; margin-left: 4px; }
   .lang-switch .hub-btn { margin-left: 8px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 11px; border-color: var(--amber); color: var(--amber-txt); }
   .lang-switch .hub-btn svg { display: block; }
+  .cam-wrap { position: relative; width: 100%; max-width: 360px; margin: 10px auto; aspect-ratio: 3/4; background: #000; border-radius: 14px; overflow: hidden; }
+  .cam-wrap video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .cam-frame { width: 62%; aspect-ratio: 1; border: 3px solid rgba(255,255,255,.9); border-radius: 16px; }
+  .cam-hint { margin-top: 18px; color: #fff; font-size: 16px; font-weight: bold; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+  .guide-btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border: none; border-radius: 12px; background: var(--amber); color: var(--navy-dark); font-size: 16px; font-weight: bold; cursor: pointer; font-family: inherit; }
 </style>
 </head>
 <body>
@@ -85,6 +91,7 @@
   <div id="content"><div class="loading"><div class="spinner"></div><p id="loadingText">서버에 연결 중...</p></div></div>
 </div>
 
+<script src="jsQR.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket = io();
@@ -109,7 +116,8 @@ const I18N = {
     miTime: '일시', miDevice: '기기', miIp: 'IP', kReq: '승인 요청', reqVal: (s) => s.amount + ' → ' + s.payee,
     mismatch: '번호가 일치하지 않습니다. PC 화면의 번호를 다시 확인하세요.',
     oneTime: (m) => '🔒 1회용 · 입력 시간 ' + m, expTtl: (m) => '🔒 1회용 · ' + m + ' 후 만료', demoNo: '체험용 PIN',
-    guideTitle: 'QR 코드를 스캔하세요', guideMsg: '휴대폰 카메라로 PC 화면의 QR 코드를 촬영하세요.',
+    guideTitle: 'QR 코드를 스캔하세요', guideMsg: '아래 버튼을 누르고 PC 화면의 QR 코드를 비추세요.',
+    camBtn: '카메라로 스캔', camHint: 'QR 코드를 비추세요', camFail: '카메라를 사용할 수 없습니다. 휴대폰 카메라 앱으로 PC 화면의 QR 코드를 스캔해 주세요.',
     waitTitle: '다음 차례입니다', waitMsg: (p) => '앞 승인자가 PC에서 입력하고 있습니다.' + (p > 1 ? '<br>대기 순서: ' + p + '번째' : '') + '<br>차례가 되면 숫자판이 자동으로 나타납니다.',
     padNote: 'PC 입력판에서 PIN 숫자의 <b>위치</b>를 순서대로 누르세요.<br>이 숫자판은 지금 차례인 나에게만 보입니다.',
     demoPin: '체험용 PIN <b>2468</b>', turnTtl: (m) => '입력 제한 ' + m, failsLeft: (f, m) => 'PIN 불일치 ' + f + '회 (최대 ' + m + '회)',
@@ -139,7 +147,8 @@ const I18N = {
     miTime: 'Date', miDevice: 'Device', miIp: 'IP', kReq: 'Request', reqVal: (s) => s.amount + ' → ' + s.payee,
     mismatch: 'Number does not match. Re-check the number on your PC screen.',
     oneTime: (m) => '🔒 One-time · input time ' + m, expTtl: (m) => '🔒 One-time · expires in ' + m, demoNo: 'Demo PIN',
-    guideTitle: 'Scan the QR code', guideMsg: 'Scan the QR code on the PC screen with your phone camera.',
+    guideTitle: 'Scan the QR code', guideMsg: 'Tap the button below and point the camera at the QR code on the PC screen.',
+    camBtn: 'Scan with camera', camHint: 'Point the camera at the QR code', camFail: 'Camera unavailable. Scan the QR code on the PC screen with your phone\'s camera app.',
     waitTitle: 'You are next', waitMsg: (p) => 'Another approver is entering on the PC.' + (p > 1 ? '<br>Position in line: ' + p : '') + '<br>Your keypad appears automatically when it is your turn.',
     padNote: 'Tap the <b>positions</b> of your PIN digits on the PC input pad, in order.<br>Only you, the current approver, see this keypad.',
     demoPin: 'Demo PIN <b>2468</b>', turnTtl: (m) => 'Input time left ' + m, failsLeft: (f, m) => 'PIN mismatch ' + f + ' (max ' + m + ')',
@@ -267,17 +276,63 @@ async function proceed(pick) {
   else { const pos = d.position; setScreen('wait', () => msgScreen('⏳', t('waitTitle'), t('waitMsg')(pos))); }
 }
 // 홈: 차례·대기에서 빠지고 QR 스캔 안내
+// 홈(어느 화면이든, 카메라 화면 포함): PC는 admin 첫 화면(새 요청·새 QR)으로, 이 휴대폰은 바로 카메라 스캔
 document.getElementById('btnHome').onclick = () => {
-  if (pt) post('/ma/leave', { rid: RID, pt }).catch(() => {});
+  if (pt) { if (screen === 'turn' || screen === 'wait' || screen === 'confirm') post('/ma/leave', { rid: RID, pt }).catch(() => {}); post('/ma/home', { rid: RID, pt }).catch(() => {}); }
   turn = null;
-  setScreen('guide', () => msgScreen('📷', t('guideTitle'), t('guideMsg')));
+  goCamera();
 };
+function showGuide() {
+  clearTimeout(guideTimer); stopCamera();
+  setScreen('guide', () => {
+    msgScreen('📷', t('guideTitle'), t('guideMsg'), '<button class="guide-btn" id="btnCam">📷 ' + t('camBtn') + '</button>');
+    document.getElementById('btnCam').onclick = startCameraScan;
+  });
+}
+function goCamera() { clearTimeout(guideTimer); stopCamera(); startCameraScan(); }
+// 카메라로 PC의 새 QR을 찍으면 그 주소(보안·체험 승인 화면)로 바로 이동
+let camStream = null, camRAF = null, camOn = false;
+async function startCameraScan() {
+  screen = 'camera'; redraw = () => {};
+  content().innerHTML = '<div class="cam-wrap"><video id="camVideo" playsinline muted></video><div class="cam-overlay"><div class="cam-frame"></div><div class="cam-hint">' + t('camHint') + '</div></div></div>';
+  const video = document.getElementById('camVideo');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    video.srcObject = camStream; await video.play(); camOn = true;
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const scan = () => {
+      if (!camOn) return;
+      if (video.readyState >= 2 && window.jsQR && video.videoWidth) {
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+        if (code && code.data) {
+          try {
+            const u = new URL(code.data);
+            if (u.origin === location.origin && /^\/(tr|ap)\.html$/.test(u.pathname)) { stopCamera(); location.href = u.toString(); return; }
+          } catch (_) {}
+        }
+      }
+      camRAF = requestAnimationFrame(scan);
+    };
+    camRAF = requestAnimationFrame(scan);
+  } catch (e) {
+    stopCamera();
+    setScreen('camfail', () => msgScreen('📷', t('guideTitle'), t('camFail')));
+  }
+}
+function stopCamera() {
+  camOn = false;
+  if (camRAF) { cancelAnimationFrame(camRAF); camRAF = null; }
+  if (camStream) { camStream.getTracks().forEach(tr => tr.stop()); camStream = null; }
+}
 // 끝난 뒤 5초 지나면 QR 스캔 안내 화면으로
 let guideTimer = null;
 function showEnded() {
   setScreen('ended', endedScreen);
   clearTimeout(guideTimer);
-  guideTimer = setTimeout(() => { if (screen === 'ended') setScreen('guide', () => msgScreen('📷', t('guideTitle'), t('guideMsg'))); }, 5000);
+  guideTimer = setTimeout(() => { if (screen === 'ended') showGuide(); }, 5000);
 }
 
 // ───── 내 차례: 전용 숫자판(VNK) ─────
@@ -339,8 +394,10 @@ socket.on('ma-turn-timeout', () => {
 });
 socket.on('ma-ended', (d) => {
   endedInfo = d;
+  // PC 홈으로 새로 시작 → 어느 화면이든 바로 카메라 스캔 (이미 카메라면 그대로)
+  if (d.home) { turn = null; if (screen !== 'camera') goCamera(); return; }
   if (screen === 'ok' && d.status === 'done') { setTimeout(() => showEnded(), 1500); return; }
-  if (screen === 'denied' || screen === 'already' || screen === 'noreq' || screen === 'guide') return;
+  if (screen === 'denied' || screen === 'already' || screen === 'noreq' || screen === 'guide' || screen === 'camera' || screen === 'camfail') return;
   showEnded();
 });
 socket.on('connect', () => { if (pt) socket.emit('ma-join-phone', { rid: RID, pt }); });

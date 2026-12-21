@@ -414,8 +414,8 @@ document.getElementById('langKo').onclick = () => setLanguage('ko');
 document.getElementById('langEn').onclick = () => setLanguage('en');
 // admin 계정 = 보안 모드(등록된 승인자만) → 보안 모드 승인 화면으로
 // 홈 → 허브가 아니라 데모 2 첫 화면(체험 모드, 새 요청)으로
+// 홈: 지금 계정(체험 demo-user / 보안 admin)은 그대로 두고 그 모드의 첫 화면(새 요청·새 QR)으로
 function goHome() {
-  if (acct !== 'demo-user') { acct = 'demo-user'; localStorage.setItem('vtk-d2-acct', acct); }
   closeEnroll(); document.getElementById('logModal').style.display = 'none';
   applyLanguage(); startRequest({ home: true });
 }
