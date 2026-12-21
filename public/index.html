@@ -236,6 +236,8 @@
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket = io();
+// PC 표시: 새로고침해도 같은 값 → 휴대폰 홈 신호를 놓치지 않음
+const PC_ID = (() => { let v = localStorage.getItem('vtk-d2-pcid'); if (!/^[a-f0-9]{16,40}$/.test(v || '')) { const a = new Uint8Array(12); crypto.getRandomValues(a); v = Array.from(a, x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('vtk-d2-pcid', v); } return v; })();
 const PIN_LEN = 4;
 const STORE_KEY = 'vtk-d2-home';
 const I18N = {
@@ -412,11 +414,14 @@ document.getElementById('langKo').onclick = () => setLanguage('ko');
 document.getElementById('langEn').onclick = () => setLanguage('en');
 // admin 계정 = 보안 모드(등록된 승인자만) → 보안 모드 승인 화면으로
 // 홈 → 허브가 아니라 데모 2 첫 화면(체험 모드, 새 요청)으로
-document.getElementById('btnHub').onclick = () => {
+function goHome() {
   if (acct !== 'demo-user') { acct = 'demo-user'; localStorage.setItem('vtk-d2-acct', acct); }
   closeEnroll(); document.getElementById('logModal').style.display = 'none';
-  applyLanguage(); startRequest();
-};
+  applyLanguage(); startRequest({ home: true });
+}
+document.getElementById('btnHub').onclick = goHome;
+// 휴대폰에서 홈 → PC도 첫 화면(새 요청·새 QR)으로
+socket.on('tr-home', () => goHome());
 
 // admin(보안)에서는 등록 승인자 수보다 많이 요구할 수 없음
 function effRequired() { return isAdmin() ? Math.max(1, Math.min(required, approverCount || 1)) : required; }
@@ -428,12 +433,14 @@ function renderSteps() {
 }
 
 // ───── 요청 시작/갱신 ─────
-async function startRequest() {
+async function startRequest(opts) {
+  const home = !!(opts && opts.home);
   if (starting) return;
   starting = true;
   clearTimeout(doneTimer);
-  if (rid && state && state.status === 'pending') {
-    try { await fetch(runApi.cancel, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid, pcKey }) }); } catch (_) {}
+  // 홈이면 끝난 요청이라도 알려서 그 요청의 휴대폰들을 카메라 스캔 화면으로
+  if (rid && ((state && state.status === 'pending') || home)) {
+    try { await fetch(runApi.cancel, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid, pcKey, home }) }); } catch (_) {}
   }
   archiveLog();
   rid = pcKey = phoneUrl = null;
@@ -444,7 +451,7 @@ async function startRequest() {
   if (isAdmin() && adminLoaded && approverCount === 0) { starting = false; renderNoApprovers(); return; }
   runApi = API();
   try {
-    const res = await fetch(runApi.req, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ required: effRequired() }) });
+    const res = await fetch(runApi.req, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ required: effRequired(), pcId: PC_ID }) });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || res.status);
     rid = d.rid; pcKey = d.pcKey; phoneUrl = d.phoneUrl; state = d.state; seenLogAt = Date.now();
@@ -699,7 +706,7 @@ socket.on('ma-state', (s) => {
   if (document.getElementById('logModal').style.display !== 'none') renderLogList();
 });
 socket.on('ma-pad-reset', () => resetPad());
-socket.on('connect', () => { socket.emit('ma-join-admin'); if (rid && pcKey) socket.emit(runApi.join, { rid, pcKey }); });
+socket.on('connect', () => { socket.emit('ma-join-admin'); socket.emit('tr-pc-hello', { pcId: PC_ID }); if (rid && pcKey) socket.emit(runApi.join, { rid, pcKey }); });
 
 // 새로고침해도 진행 중 요청을 이어서 표시, 없으면 바로 새 요청(데모 1처럼 첫 화면에 QR)
 (async function init() {

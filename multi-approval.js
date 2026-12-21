@@ -600,7 +600,7 @@ module.exports = function setupMultiApproval(app, io) {
     io.to(`tr-req-${r.rid}`).emit('tr-state', trialState(r));
   }
   function trialNewCode(r) { let c; do { c = genCode(); } while (c === r.code); r.code = c; r.candidates = trialCandidates(c); }   // 참여자마다 새 번호
-  function trialFinish(r, status) {
+  function trialFinish(r, status, extra) {
     r.status = status; r.endedAt = Date.now();
     if (r.current) { clearTimeout(r.current.timer); r.current = null; }
     clearTimeout(r.expireTimer);
@@ -609,7 +609,7 @@ module.exports = function setupMultiApproval(app, io) {
     if (history.length > HISTORY_MAX) history.shift();
     addEvent('request-' + status, { amount: r.amount, payee: r.payee });
     emitAdmin();
-    io.to(`tr-req-${r.rid}`).emit('tr-ended', { status });
+    io.to(`tr-req-${r.rid}`).emit('tr-ended', Object.assign({ status }, extra || {}));
   }
   // 체험 모드 임시번호: 참여자(스캔)마다 새로 — 숫자가 겹치지 않는 4자리, 1234 같은 연속 번호 제외(데모 1 사용성 연구와 같은 규칙)
   function trialPin() {
@@ -647,6 +647,7 @@ module.exports = function setupMultiApproval(app, io) {
       amount: cleanName(b.amount) || '5,000만 원', payee: cleanName(b.payee) || '○○상사', required,
       status: 'pending', createdAt: Date.now(), expiresAt: Date.now() + REQUEST_TTL_MS,
       done: [], current: null, seq: 0, log: [], names: {},
+      pcId: (typeof b.pcId === 'string' && /^[a-f0-9]{8,40}$/.test(b.pcId)) ? b.pcId : null,
       pcInfo: { device: parseUA(req.headers['user-agent']), ip: maskIp(clientIpOf(req)) }
     };
     trialNewCode(r);
@@ -734,10 +735,20 @@ module.exports = function setupMultiApproval(app, io) {
     res.json({ ok, name: cur.name, fails, maxFails: MAX_FAILS, blocked });
   });
   app.post('/ma/trial/cancel', (req, res) => {
-    const { rid, pcKey } = req.body || {};
+    const { rid, pcKey, home } = req.body || {};
     const r = trialLive(rid);
     if (!r || pcKey !== r.pcKey) return res.status(403).json({ error: 'notPc' });
-    if (r.status === 'pending') { reqLog(r, 'cancelled'); trialFinish(r, 'cancelled'); trialEmit(r); }
+    // home: 홈 버튼으로 새로 시작 → 이 요청의 휴대폰들은 카메라 스캔 화면으로
+    if (r.status === 'pending') { reqLog(r, 'cancelled'); trialFinish(r, 'cancelled', home ? { home: true } : null); trialEmit(r); }
+    else if (home) io.to(`tr-req-${r.rid}`).emit('tr-ended', { status: r.status, home: true });
+    res.json({ ok: true });
+  });
+  // 휴대폰 홈 버튼 → 그 요청을 띄운 PC를 첫 화면(새 요청)으로. PC가 새로고침돼도 PC 표시(pcId)로 찾아감
+  app.post('/ma/trial/home', (req, res) => {
+    const { rid, n } = req.body || {};
+    const r = trials.get(rid);
+    if (!r || n !== r.nonce) return res.status(404).json({ error: 'noRequest' });
+    if (r.pcId) io.to(`trpc-${r.pcId}`).emit('tr-home');
     res.json({ ok: true });
   });
   // 휴대폰 화면을 닫거나 [취소] → 차례 반납
@@ -767,6 +778,7 @@ module.exports = function setupMultiApproval(app, io) {
       const p = r && r.participants.get(pt);
       if (p) { socket.join(`ma-req-${rid}`); socket.join(`ma-ph-${rid}-${p.approverId}`); socket.emit('ma-state', requestState(r)); }
     });
+    socket.on('tr-pc-hello', ({ pcId } = {}) => { if (typeof pcId === 'string' && /^[a-f0-9]{8,40}$/.test(pcId)) socket.join(`trpc-${pcId}`); });
     socket.on('tr-join-pc', ({ rid, pcKey }) => {
       const r = trials.get(rid);
       if (r && pcKey === r.pcKey) { socket.join(`tr-pc-${rid}`); socket.emit('ma-state', Object.assign(trialState(r), { code: r.status === 'pending' && !r.current ? r.code : null })); }

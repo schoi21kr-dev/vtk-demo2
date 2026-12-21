@@ -222,11 +222,14 @@ function retryScreen(name, ic, title, body) {
 }
 function cancelJoin() { retryScreen('cancelled', '↩️', t('cancelTitle'), t('cancelMsg')); }
 // 홈: 차례 중이면 차례를 내려놓고, QR 다시 스캔 안내
+// 홈(어느 화면이든, 카메라 화면 포함): PC는 첫 화면(새 요청·새 QR)으로, 이 휴대폰은 바로 카메라 스캔
 document.getElementById('btnHome').onclick = () => {
   if (screen === 'turn') post('/ma/trial/leave').catch(() => {});
   turn = null;
-  showGuide();
+  post('/ma/trial/home').catch(() => {});
+  goCamera();
 };
+function goCamera() { clearTimeout(guideTimer); stopCamera(); startCameraScan(); }
 async function pick(n) {
   content().querySelectorAll('.match-btn').forEach(b => b.disabled = true);
   const d = await post('/ma/trial/match', { pick: n });
@@ -330,6 +333,8 @@ socket.on('tr-timeout', () => {
 });
 socket.on('tr-ended', (d) => {
   endedStatus = d.status;
+  // PC 홈으로 새로 시작 → 어느 화면이든 바로 카메라 스캔 (이미 카메라면 그대로)
+  if (d.home) { turn = null; if (screen !== 'camera') goCamera(); return; }
   if (screen === 'already' || screen === 'noreq' || screen === 'guide' || screen === 'camera' || screen === 'camfail') return;
   showEnded();
 });
