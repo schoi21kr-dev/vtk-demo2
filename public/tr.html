@@ -37,10 +37,10 @@
   .btn:disabled { opacity: .5; }
   .pad-note { font-size: 14px; color: #334155; text-align: center; line-height: 1.6; margin: 2px auto 10px; max-width: 320px; }
   .pad-note b { color: var(--amber-txt); }
-  .pad-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 320px; margin: 6px auto 2px; }
-  .b-cell { aspect-ratio: 1; background: #C4E0F5; border: 2px solid #A6D2F0; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: bold; color: var(--navy); }
+  .pad-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 2px; }
+  .b-cell { aspect-ratio: 1; background: #C4E0F5; border: 2px solid #A6D2F0; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: bold; color: var(--navy); }
   .b-cell.empty { background: #F1F5F9; border: 2px dashed #E2E8F0; }
-  .ttl { display: block; width: max-content; max-width: 100%; margin: 14px auto 2px; font-size: 16px; font-weight: bold; color: #475569; background: #E5E7EB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 6px 14px; }
+  .ttl { display: block; width: max-content; max-width: 100%; margin: 14px auto 2px; font-size: 17px; font-weight: bold; color: #475569; background: #E5E7EB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 7px 16px; letter-spacing: .3px; }
   .ttl.ending { color: var(--red); background: var(--red-bg); border-color: rgba(153,27,27,.4); }
   .msg { text-align: center; padding: 26px 10px; }
   .msg .ic { font-size: 46px; margin-bottom: 10px; }
@@ -54,11 +54,31 @@
   .demo-pin { text-align: center; font-size: 15px; color: #64748B; margin-top: 10px; }
   .demo-pin b { color: #B07C3A; letter-spacing: 2px; }
   .fails { text-align: center; font-size: 13px; color: var(--red); margin-top: 6px; }
-  .match-body { text-align: center; font-size: 15px; color: #334155; margin: 4px 0 12px; }
-  .match-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
-  .match-btn { padding: 22px 0; font-size: 30px; font-weight: bold; border-radius: 14px; border: 2px solid #A6D2F0; background: #C4E0F5; color: var(--navy); cursor: pointer; font-family: inherit; }
+  .login-req { padding: 6px 2px 4px; }
+  .lr-title { text-align: center; color: var(--navy); font-size: 18px; margin-bottom: 16px; letter-spacing: .5px; }
+  .lr-rows { background: rgba(0,0,0,0.03); border: 1px solid #E2E8F0; border-radius: 10px; padding: 2px 14px; margin-bottom: 14px; }
+  .lr-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 0; border-bottom: 1px solid #EDF0F4; font-size: 14px; }
+  .lr-row:last-child { border-bottom: none; }
+  .lr-k { color: var(--text-muted); flex: 0 0 auto; }
+  .lr-v { color: #1F2937; font-weight: bold; text-align: right; word-break: break-word; }
+  .lr-warn { background: var(--red-bg); color: var(--red); border: 1px solid rgba(153,27,27,.3); border-radius: 10px; padding: 12px 14px; font-size: 18px; font-weight: bold; text-align: center; line-height: 1.5; margin-bottom: 16px; }
+  .lr-btns { display: flex; gap: 10px; }
+  .lr-btns .btn { padding: 14px 8px; font-size: 15px; }
+  .pw-notice { margin: 14px auto 0; font-size: 16px; color: #64748B; text-align: center; line-height: 1.5; }
+  .pw-notice b { color: #B07C3A; letter-spacing: 2px; }
+  .qr-ttl-static { display: block; width: max-content; max-width: 100%; margin: 14px auto 2px; font-size: 17px; font-weight: bold; color: #475569; background: #E5E7EB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 7px 16px; letter-spacing: .3px; text-align: center; }
+  .lang-switch .hub-btn { margin-left: 8px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 11px; border-color: var(--amber); color: var(--amber-txt); }
+  .lang-switch .hub-btn svg { display: block; }
+  .lang-switch .hub-btn:active { background: var(--amber); color: var(--navy-dark); }
+  .match-body { text-align: center; color: var(--text-muted); font-size: 15px; line-height: 1.6; margin-bottom: 18px; }
+  .match-grid { display: flex; gap: 12px; justify-content: center; margin-bottom: 16px; }
+  .match-btn { flex: 1; max-width: 110px; padding: 22px 6px; font-size: 34px; font-weight: 800; letter-spacing: 2px; color: var(--navy); background: #EEF2FF; border: 2px solid #C7D2FE; border-radius: 14px; cursor: pointer; font-family: inherit; transition: transform .08s, background .15s; }
+  .match-btn:active { transform: scale(0.96); }
+  /* 차례 화면: 데모 1 휴대폰 VIK 화면과 같은 배치(위 임시번호 · 큰 3x4 칸 · 아래 1회용 시간), 칸 안에 숫자(VNK) */
+  .demo-hint { text-align: center; color: var(--navy); font-size: 17px; margin: 2px 0 10px; }
+  .demo-hint b { font-size: 22px; letter-spacing: 3px; margin-left: 4px; }
   .match-btn:disabled { opacity: .5; }
-  .match-err { background: var(--red-bg); color: var(--red); border-radius: 8px; padding: 9px 12px; font-size: 14px; text-align: center; margin-bottom: 10px; }
+  .match-err { background: var(--red-bg); color: var(--red); border: 1px solid rgba(153,27,27,.3); border-radius: 10px; padding: 11px 14px; font-size: 14px; font-weight: bold; text-align: center; line-height: 1.5; margin-bottom: 14px; }
   .hint { text-align: center; font-size: 17px; color: #64748B; margin-top: 12px; }
   .hint b { color: #B07C3A; letter-spacing: 3px; font-size: 20px; }
 </style>
@@ -67,7 +87,7 @@
 <body>
 <div class="phone-frame">
   <div class="header">
-    <div class="lang-switch"><button id="langKo" class="on">KO</button><button id="langEn">EN</button></div>
+    <div class="lang-switch"><button id="langKo" class="on">KO</button><button id="langEn">EN</button><button id="btnHome" class="hub-btn" title="홈" aria-label="홈"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button></div>
     <div class="who" id="who"></div>
   </div>
   <div id="content"><div class="loading"><div class="spinner"></div><p id="loadingText">서버에 연결 중...</p></div></div>
@@ -88,8 +108,12 @@ const I18N = {
     loading: '서버에 연결 중...', who: (n) => '<b>' + n + '</b> · 체험 모드', part: (k) => '참여자 ' + k,
     reqTitle: '승인 요청', kAccount: '요청 계정', kAmount: '금액', kPayee: '받는 곳', kProgress: '승인 현황',
     progress: (a, r) => a + ' / ' + r + '명 승인',
-    matchTitle: '세션 확인 — 번호 선택', matchBody: 'PC 화면에 표시된 번호를 아래에서 고르세요.',
-    matchWarn: 'PC 화면의 번호와 다르면 진행하지 마세요.', mismatch: '번호가 일치하지 않습니다. PC 화면의 번호를 다시 확인하세요.',
+    matchTitle: '세션 확인 — 번호 선택', matchBody: 'PC 화면에 표시된 번호를 아래에서 선택하세요.',
+    matchWarn: 'PC 화면의 번호와 다르면<br>진행하지 마세요.', miTime: '일시', miDevice: '기기', miIp: 'IP',
+    btnCancel: '취소', pwNotice: '현재 임시번호는 <b>****</b>로 설정되어 있습니다.', oneTime: (m) => '🔒 1회용 · 입력 시간 ' + m,
+    tempNo: '임시번호', expTtl: (m) => '🔒 1회용 · ' + m + ' 후 만료',
+    cancelTitle: '참여를 취소했습니다', cancelMsg: '다시 참여하려면 아래 버튼을 누르거나 PC 화면의 QR을 다시 스캔하세요.',
+    homeTitle: 'QR 코드를 스캔하세요', homeMsg: '휴대폰 카메라로 PC 화면의 QR 코드를 촬영하면 다시 참여할 수 있습니다.', mismatch: '번호가 일치하지 않습니다. PC 화면의 번호를 다시 확인하세요.',
     waitTitle: '다른 참여자가 입력 중입니다', waitMsg: '앞 참여자의 승인이 끝나면 번호 선택 화면이 자동으로 나타납니다.<br>PC 화면에 새 확인 번호가 뜰 때까지 기다려 주세요.',
     padNote: 'PC 입력판에서 임시번호 숫자의 <b>위치</b>를 순서대로 누르세요.<br>이 숫자판은 지금 차례인 나에게만 보입니다.',
     hint: '임시번호 <b>1357</b>', turnTtl: (m) => '입력 제한 ' + m, failsLeft: (f, m) => '불일치 ' + f + '회 (최대 ' + m + '회)',
@@ -104,8 +128,12 @@ const I18N = {
     loading: 'Connecting to server...', who: (n) => '<b>' + n + '</b> · trial mode', part: (k) => 'Participant ' + k,
     reqTitle: 'Approval request', kAccount: 'Account', kAmount: 'Amount', kPayee: 'Payee', kProgress: 'Status',
     progress: (a, r) => a + ' / ' + r + ' approved',
-    matchTitle: 'Session check — pick the number', matchBody: 'Pick the number shown on the PC screen.',
-    matchWarn: 'If it differs from the PC screen, do not proceed.', mismatch: 'The number does not match. Check the PC screen again.',
+    matchTitle: 'Session check — pick the number', matchBody: 'Tap the number shown on your PC screen.',
+    matchWarn: 'If the number differs,<br>do not proceed.', miTime: 'Date', miDevice: 'Device', miIp: 'IP',
+    btnCancel: 'Cancel', pwNotice: 'The temporary PIN is set to <b>****</b>.', oneTime: (m) => '🔒 One-time · input time ' + m,
+    tempNo: 'Temp No.', expTtl: (m) => '🔒 One-time · expires in ' + m,
+    cancelTitle: 'You left this approval', cancelMsg: 'To join again, tap below or scan the QR on the PC screen again.',
+    homeTitle: 'Scan the QR code', homeMsg: 'Scan the QR code on the PC screen with your phone camera to join again.', mismatch: 'The number does not match. Check the PC screen again.',
     waitTitle: 'Another participant is entering', waitMsg: 'The number screen appears automatically when the previous participant finishes.<br>Wait for a new code on the PC screen.',
     padNote: 'Tap the <b>positions</b> of the temporary PIN digits on the PC input pad, in order.<br>Only you, the current participant, see this keypad.',
     hint: 'Temporary PIN <b>1357</b>', turnTtl: (m) => 'Input time left ' + m, failsLeft: (f, m) => 'Mismatch ' + f + ' (max ' + m + ')',
@@ -157,20 +185,37 @@ async function join() {
   candidates = d.candidates; matchErr = false;
   setScreen('match', matchScreen);
 }
+function fmtReqTime(ms) { if (!ms) return '—'; try { return new Date(ms).toLocaleString(t('locale')); } catch (_) { return '—'; } }
 function matchScreen() {
-  const s = state;
-  content().innerHTML = '<h2 class="title">' + t('matchTitle') + '</h2>'
-    + '<div class="rows">'
-    + '<div class="row"><span class="k">' + t('kAccount') + '</span><span class="v">' + esc(s.accountName[LANG]) + '</span></div>'
-    + '<div class="row"><span class="k">' + t('kAmount') + '</span><span class="v big">' + esc(s.amount) + '</span></div>'
-    + '<div class="row"><span class="k">' + t('kPayee') + '</span><span class="v">' + esc(s.payee) + '</span></div>'
-    + '<div class="row"><span class="k">' + t('kProgress') + '</span><span class="v">' + t('progress')(s.approved, s.required) + '</span></div>'
+  const s = state, info = (s && s.pcInfo) || {};
+  content().innerHTML = '<div class="login-req"><h2 class="lr-title">' + t('matchTitle') + '</h2>'
+    + '<div class="lr-rows">'
+    + '<div class="lr-row"><span class="lr-k">' + t('miTime') + '</span><span class="lr-v">' + esc(fmtReqTime(s && s.createdAt)) + '</span></div>'
+    + '<div class="lr-row"><span class="lr-k">' + t('miDevice') + '</span><span class="lr-v">' + esc(info.device || '—') + '</span></div>'
+    + '<div class="lr-row"><span class="lr-k">' + t('miIp') + '</span><span class="lr-v">' + esc(info.ip || '—') + '</span></div>'
     + '</div><p class="match-body">' + t('matchBody') + '</p>'
     + '<div class="match-grid">' + candidates.map(n => '<button class="match-btn" data-n="' + n + '">' + n + '</button>').join('') + '</div>'
     + (matchErr ? '<div class="match-err">' + t('mismatch') + '</div>' : '')
-    + '<div class="warn">' + t('matchWarn') + '</div>';
+    + '<div class="lr-warn">' + t('matchWarn') + '</div>'
+    + '<div class="lr-btns"><button class="btn btn-secondary" id="btnCancel" style="flex:1">' + t('btnCancel') + '</button></div></div>'
+    + '<div class="pw-notice">' + t('pwNotice') + '</div>'
+    + '<div class="qr-ttl-static">' + esc(t('oneTime')(fmtMMSS((s && s.turnMs) || 60000))) + '</div>';
   content().querySelectorAll('.match-btn').forEach(b => b.onclick = () => pick(Number(b.dataset.n)));
+  document.getElementById('btnCancel').onclick = cancelJoin;
 }
+function retryScreen(name, ic, title, body) {
+  setScreen(name, () => {
+    msgScreen(ic, title, body, '<button class="btn btn-primary" id="btnRetry" style="width:100%">' + t('btnRetry') + '</button>');
+    document.getElementById('btnRetry').onclick = join;
+  });
+}
+function cancelJoin() { retryScreen('cancelled', '↩️', t('cancelTitle'), t('cancelMsg')); }
+// 홈: 차례 중이면 차례를 내려놓고, QR 다시 스캔 안내
+document.getElementById('btnHome').onclick = () => {
+  if (screen === 'turn') post('/ma/trial/leave').catch(() => {});
+  turn = null;
+  retryScreen('home', '📷', t('homeTitle'), t('homeMsg'));
+};
 async function pick(n) {
   content().querySelectorAll('.match-btn').forEach(b => b.disabled = true);
   const d = await post('/ma/trial/match', { pick: n });
@@ -182,10 +227,11 @@ async function pick(n) {
 function turnScreen() {
   const cellDigit = new Array(12).fill(null);
   for (let d = 0; d < 10; d++) cellDigit[NUMERIC_INDICES[turn.pi[d]]] = d;
-  let html = (Date.now() < ngUntil ? '<div class="banner ng" style="margin:0 0 12px;font-size:16px;padding:12px">' + t('ngBanner') + '</div>' : '')
-    + '<div class="pad-note">' + t('padNote') + '</div><div class="pad-b">';
+  let html = '<div class="demo-hint">' + t('tempNo') + '<b>' + esc(turn.hint || '1357') + '</b></div>'
+    + (Date.now() < ngUntil ? '<div class="banner ng" style="margin:0 0 10px;font-size:16px;padding:12px">' + t('ngBanner') + '</div>' : '')
+    + '<div class="pad-b">';
   for (let i = 0; i < 12; i++) html += (i === 9 || i === 11) ? '<div class="b-cell empty"></div>' : '<div class="b-cell">' + cellDigit[i] + '</div>';
-  html += '</div><div class="hint">' + t('hint') + '</div>';
+  html += '</div>';
   if (turn.fails) html += '<div class="fails">' + t('failsLeft')(turn.fails, turn.maxFails) + '</div>';
   html += '<span class="ttl" id="turnTtl"></span>';
   content().innerHTML = html;
@@ -195,7 +241,7 @@ function tick() {
   const el = document.getElementById('turnTtl');
   if (!el || !turn) return;
   const rem = turn.turnEndsAt - Date.now();
-  el.textContent = t('turnTtl')(fmtMMSS(rem)); el.classList.toggle('ending', rem < 20000);
+  el.textContent = t('expTtl')(fmtMMSS(rem)); el.classList.toggle('ending', rem < 20000);
 }
 setInterval(tick, 1000);
 function endedScreen() { content().innerHTML = '<div class="banner ' + (endedStatus === 'done' ? 'ok' : 'ng') + '">' + (t('ended')[endedStatus] || '') + '</div>'; }

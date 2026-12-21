@@ -24,6 +24,37 @@
 const crypto = require('crypto');
 const path = require('path');
 
+// PC 접속 정보(데모 1 세션 확인 화면과 같은 일시·기기·IP 표시용)
+function clientIpOf(req) {
+  const xf = (req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xf || (req.socket && req.socket.remoteAddress) || '';
+}
+function maskIp(ip) {   // IPv4는 앞 두 자리만, IPv6는 앞 두 묶음만 노출
+  if (!ip) return '';
+  const s = ip.replace(/^::ffff:/, '');
+  if (s.includes(':')) { const g = s.split(':').filter(Boolean); return (g.slice(0, 2).join(':') || s) + ':*:*'; }
+  const p = s.split('.');
+  return p.length === 4 ? p[0] + '.' + p[1] + '.*.*' : s;
+}
+function parseUA(ua) {
+  ua = ua || '';
+  let os = '';
+  if (/Windows NT 10/.test(ua)) os = 'Windows 10/11';
+  else if (/Windows/.test(ua)) os = 'Windows';
+  else if (/iPhone|iPad|iPod/.test(ua)) os = 'iOS';
+  else if (/Android/.test(ua)) os = 'Android';
+  else if (/Mac OS X|Macintosh/.test(ua)) os = 'macOS';
+  else if (/Linux/.test(ua)) os = 'Linux';
+  let br = '';
+  if (/Edg\//.test(ua)) br = 'Edge';
+  else if (/SamsungBrowser/.test(ua)) br = 'Samsung Internet';
+  else if (/OPR\/|Opera/.test(ua)) br = 'Opera';
+  else if (/Chrome\//.test(ua)) br = 'Chrome';
+  else if (/Firefox\//.test(ua)) br = 'Firefox';
+  else if (/Safari\//.test(ua)) br = 'Safari';
+  return [os, br].filter(Boolean).join(' · ');
+}
+
 module.exports = function setupMultiApproval(app, io) {
   // ───────────── 설정값 ─────────────
   const PIN_LEN = 4;
@@ -551,7 +582,8 @@ module.exports = function setupMultiApproval(app, io) {
       mode: 'trial', rid: r.rid, status: r.status, amount: r.amount, payee: r.payee, accountName: account.name,
       required: r.required, approved: r.done.filter(x => x.state === 'approved').length,
       current: r.current ? { id: r.current.did, name: r.current.name, fails: r.current.fails, turnEndsAt: r.current.endsAt } : null,
-      approvers: list, createdAt: r.createdAt, expiresAt: r.expiresAt, endedAt: r.endedAt || null, log: r.log.slice(-30)
+      approvers: list, createdAt: r.createdAt, expiresAt: r.expiresAt, endedAt: r.endedAt || null, log: r.log.slice(-30),
+      pcInfo: r.pcInfo || null, turnMs: TRIAL_TURN_MS
     };
   }
   function trialEmit(r) {
@@ -600,7 +632,8 @@ module.exports = function setupMultiApproval(app, io) {
       rid: rid8(), nonce: rid8(), pcKey: rid8() + rid8(),
       amount: cleanName(b.amount) || '5,000만 원', payee: cleanName(b.payee) || '○○상사', required,
       status: 'pending', createdAt: Date.now(), expiresAt: Date.now() + REQUEST_TTL_MS,
-      done: [], current: null, seq: 0, log: [], names: {}
+      done: [], current: null, seq: 0, log: [], names: {},
+      pcInfo: { device: parseUA(req.headers['user-agent']), ip: maskIp(clientIpOf(req)) }
     };
     trialNewCode(r);
     r.expireTimer = setTimeout(() => { if (r.status === 'pending') { reqLog(r, 'expired'); trialFinish(r, 'expired'); trialEmit(r); } }, REQUEST_TTL_MS + 500);
