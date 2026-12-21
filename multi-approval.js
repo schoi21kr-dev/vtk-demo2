@@ -29,7 +29,8 @@ module.exports = function setupMultiApproval(app, io) {
   const PIN_LEN = 4;
   const REQUEST_TTL_MS = 10 * 60 * 1000;   // 승인 요청 유효 시간(10분)
   const TURN_TTL_MS = 90 * 1000;           // 한 승인자의 입력 차례 제한(90초)
-  const MAX_FAILS = 5;                     // 승인자별 PIN 실패 허용 횟수(요청 1건 기준)
+  const MAX_FAILS = 5;
+  const DEMO_PIN = '1357';                 // 체험용 승인자 PIN(기존 데모 2의 demo-user와 같은 번호)                     // 승인자별 PIN 실패 허용 횟수(요청 1건 기준)
   const ENROLL_TTL_MS = 10 * 60 * 1000;    // 현장 등록 QR 유효 시간(10분)
   const HISTORY_MAX = 50;
   const NUMERIC_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]; // 3×4 판에서 숫자가 들어가는 칸(9·11 제외)
@@ -86,7 +87,7 @@ module.exports = function setupMultiApproval(app, io) {
   function sealToken(ap) {
     const payload = JSON.stringify({
       v: 1, id: ap.id, name: ap.name, salt: ap.salt, pinHash: ap.pinHash, mode: ap.mode,
-      dev: ap.devHash || null, cred: ap.cred || null, preset: !!ap.preset, createdAt: ap.createdAt, iat: Date.now()
+      dev: ap.devHash || null, cred: ap.cred || null, preset: !!ap.preset, demo: !!ap.demo, createdAt: ap.createdAt, iat: Date.now()
     });
     const iv = crypto.randomBytes(12);
     const c = crypto.createCipheriv('aes-256-gcm', TOKEN_KEY, iv);
@@ -112,7 +113,7 @@ module.exports = function setupMultiApproval(app, io) {
     let ap = approvers.get(p.id);
     if (!ap) {
       if (!p.preset && p.createdAt < resetAt) return { error: 'revoked' };
-      ap = { id: p.id, name: p.name, salt: p.salt, pinHash: p.pinHash, mode: p.mode, devHash: p.dev, cred: p.cred, preset: !!p.preset, createdAt: p.createdAt };
+      ap = { id: p.id, name: p.name, salt: p.salt, pinHash: p.pinHash, mode: p.mode, devHash: p.dev, cred: p.cred, preset: !!p.preset, demo: !!p.demo, createdAt: p.createdAt };
       approvers.set(ap.id, ap);
       addEvent('restored', { name: ap.name });
       emitAdmin();
@@ -120,6 +121,13 @@ module.exports = function setupMultiApproval(app, io) {
     return { ap };
   }
 
+  // 체험용 승인자 이름: 체험자 1, 체험자 2, …
+  function guestName() {
+    const names = new Set([...approvers.values()].map(a => a.name));
+    let n = 1;
+    while (names.has('체험자 ' + n)) n++;
+    return '체험자 ' + n;
+  }
   function addEvent(code, data) {
     eventLog.push({ at: Date.now(), code, data: data || {} });
     if (eventLog.length > 100) eventLog.shift();
@@ -127,7 +135,7 @@ module.exports = function setupMultiApproval(app, io) {
   function approverList() {
     return [...approvers.values()]
       .sort((a, b) => a.createdAt - b.createdAt)
-      .map(a => ({ id: a.id, name: a.name, mode: a.mode, preset: !!a.preset, createdAt: a.createdAt }));
+      .map(a => ({ id: a.id, name: a.name, mode: a.mode, preset: !!a.preset, demo: !!a.demo, createdAt: a.createdAt }));
   }
   function effectiveRequired() {
     return Math.max(1, Math.min(account.required, Math.max(approvers.size, 1)));
@@ -382,7 +390,7 @@ module.exports = function setupMultiApproval(app, io) {
     if (!done) r.viewing.add(ap.id);
     reqLog(r, 'scanned', { name: ap.name });
     emitState(r);
-    return { pt, approver: { id: ap.id, name: ap.name, mode: ap.mode }, already: done ? done.status : null, token: sealToken(ap), state: requestState(r) };
+    return { pt, approver: { id: ap.id, name: ap.name, mode: ap.mode, demo: !!ap.demo }, already: done ? done.status : null, token: sealToken(ap), state: requestState(r) };
   }
   // 3) [승인 진행] → 대기열에 넣고 차례가 되면 전용 π 전달
   app.post('/ma/ready', (req, res) => {
@@ -425,7 +433,7 @@ module.exports = function setupMultiApproval(app, io) {
     const { token } = req.body || {};
     const { ap, error } = token ? approverFromToken(token) : { error: 'unregistered' };
     if (!ap) return res.json({ error: error === 'revoked' ? 'revoked' : 'unregistered' });
-    res.json({ approver: { id: ap.id, name: ap.name, mode: ap.mode, preset: !!ap.preset }, token: sealToken(ap) });
+    res.json({ approver: { id: ap.id, name: ap.name, mode: ap.mode, preset: !!ap.preset, demo: !!ap.demo }, token: sealToken(ap) });
   });
 
   // ───────────── 현장 등록 ─────────────
@@ -436,10 +444,10 @@ module.exports = function setupMultiApproval(app, io) {
   });
   // WebAuthn 등록 옵션
   app.post('/ma/enroll/options', (req, res) => {
-    const { e, name } = req.body || {};
+    const { e, name, demo } = req.body || {};
     const ec = enrollCodes.get(e);
     if (!ec || Date.now() > ec.expiresAt) return res.json({ error: 'expired' });
-    const nm = cleanName(name);
+    const nm = demo ? 'VTK Demo Guest' : cleanName(name);
     if (!nm) return res.json({ error: 'name' });
     const challenge = crypto.randomBytes(32);
     const userId = crypto.randomBytes(16);
@@ -449,14 +457,16 @@ module.exports = function setupMultiApproval(app, io) {
   });
   // 등록 완료(WebAuthn 또는 간편)
   app.post('/ma/enroll/complete', (req, res) => {
-    const { e, name, pin, mode, cid, credId, clientDataJSON, attestationObject } = req.body || {};
+    const { e, mode, cid, credId, clientDataJSON, attestationObject, demo } = req.body || {};
+    let { name, pin } = req.body || {};
     const ec = enrollCodes.get(e);
     if (!ec || Date.now() > ec.expiresAt) return res.json({ error: 'expired' });
+    if (demo) { name = guestName(); pin = DEMO_PIN; }   // 체험용: 이름 자동, PIN 1357 고정
     const nm = cleanName(name);
     if (!nm) return res.json({ error: 'name' });
     if (!new RegExp('^\\d{' + PIN_LEN + '}$').test(String(pin || ''))) return res.json({ error: 'pin' });
     const salt = crypto.randomBytes(16).toString('hex');
-    const ap = { id: rid8(), name: nm, salt, pinHash: hashPin(pin, salt), mode: 'simple', devHash: null, cred: null, preset: false, createdAt: Date.now() };
+    const ap = { id: rid8(), name: nm, salt, pinHash: hashPin(pin, salt), mode: 'simple', devHash: null, cred: null, preset: false, demo: !!demo, createdAt: Date.now() };
     if (mode === 'webauthn') {
       const ch = challenges.get(cid);
       challenges.delete(cid);
@@ -472,7 +482,7 @@ module.exports = function setupMultiApproval(app, io) {
     approvers.set(ap.id, ap);
     addEvent('enrolled', { name: nm, mode: ap.mode });
     emitAdmin();
-    res.json({ ok: true, token: sealToken(ap), approver: { id: ap.id, name: ap.name, mode: ap.mode } });
+    res.json({ ok: true, token: sealToken(ap), approver: { id: ap.id, name: ap.name, mode: ap.mode, demo: !!ap.demo } });
   });
 
   // ───────────── 관리 화면 ─────────────
@@ -521,6 +531,183 @@ module.exports = function setupMultiApproval(app, io) {
     res.json({ ok: true });
   });
 
+  // ═════════════ 체험 모드 다중 승인 (등록 없이 · 데모 1식 두 자리 세션 확인 번호) ═════════════
+  // PC에 QR + 두 자리 확인 번호 → 참여자가 스캔해 후보 3개 중 같은 번호 선택 → 그 사람 휴대폰에 VNK + 임시번호(1357)
+  // → PC VIK로 위치 입력 → 승인. 참여자마다 확인 번호가 새로 바뀌고, 필요 인원이 모두 승인하면 최종 승인.
+  const TRIAL_TURN_MS = 60 * 1000;       // 참여자 1명 입력 제한(1분)
+  const trials = new Map();              // rid → trial request
+  const genCode = () => 10 + crypto.randomInt(0, 90);
+  function trialCandidates(code) {
+    const set = new Set([code]);
+    while (set.size < 3) set.add(genCode());
+    const arr = [...set];
+    for (let i = arr.length - 1; i > 0; i--) { const j = crypto.randomInt(0, i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+    return arr;
+  }
+  function trialState(r) {
+    const list = r.done.map(x => ({ id: x.did, name: x.name, state: x.state, at: x.at }));
+    if (r.current) list.push({ id: r.current.did, name: r.current.name, state: 'current', at: null });
+    return {
+      mode: 'trial', rid: r.rid, status: r.status, amount: r.amount, payee: r.payee, accountName: account.name,
+      required: r.required, approved: r.done.filter(x => x.state === 'approved').length,
+      current: r.current ? { id: r.current.did, name: r.current.name, fails: r.current.fails, turnEndsAt: r.current.endsAt } : null,
+      approvers: list, createdAt: r.createdAt, expiresAt: r.expiresAt, endedAt: r.endedAt || null, log: r.log.slice(-30)
+    };
+  }
+  function trialEmit(r) {
+    io.to(`tr-pc-${r.rid}`).emit('ma-state', Object.assign(trialState(r), { code: r.status === 'pending' && !r.current ? r.code : null }));
+    io.to(`tr-req-${r.rid}`).emit('tr-state', trialState(r));
+  }
+  function trialNewCode(r) { let c; do { c = genCode(); } while (c === r.code); r.code = c; r.candidates = trialCandidates(c); }   // 참여자마다 새 번호
+  function trialFinish(r, status) {
+    r.status = status; r.endedAt = Date.now();
+    if (r.current) { clearTimeout(r.current.timer); r.current = null; }
+    clearTimeout(r.expireTimer);
+    history.push({ rid: r.rid, trial: true, amount: r.amount, payee: r.payee, required: r.required, status, createdAt: r.createdAt, endedAt: r.endedAt,
+      approvers: r.done.map(x => ({ name: x.name, status: x.state, at: x.at })) });
+    if (history.length > HISTORY_MAX) history.shift();
+    addEvent('request-' + status, { amount: r.amount, payee: r.payee });
+    emitAdmin();
+    io.to(`tr-req-${r.rid}`).emit('tr-ended', { status });
+  }
+  function trialStartTurn(r, did, name, fails) {
+    const endsAt = Date.now() + TRIAL_TURN_MS;
+    const pi = generatePi();
+    const timer = setTimeout(() => {
+      if (!r.current || r.current.did !== did || r.status !== 'pending') return;
+      r.current = null; trialNewCode(r);
+      reqLog(r, 'turn-timeout', { name });
+      io.to(`tr-ph-${r.rid}-${did}`).emit('tr-timeout');
+      io.to(`tr-req-${r.rid}`).emit('tr-free');
+      trialEmit(r);
+    }, TRIAL_TURN_MS);
+    r.current = { did, name, pi, endsAt, timer, fails: fails || 0 };
+    reqLog(r, 'turn', { name });
+    io.to(`tr-pc-${r.rid}`).emit('ma-pad-reset');
+    return { pi, turnEndsAt: endsAt, fails: fails || 0, maxFails: MAX_FAILS, hint: DEMO_PIN, name };
+  }
+  function trialLive(rid) {
+    const r = trials.get(rid);
+    if (r && r.status === 'pending' && Date.now() > r.expiresAt) { reqLog(r, 'expired'); trialFinish(r, 'expired'); trialEmit(r); }
+    return r;
+  }
+  const cleanDid = (s) => String(s || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40);
+
+  app.post('/ma/trial/request', (req, res) => {
+    const b = req.body || {};
+    let required = parseInt(b.required, 10); if (!(required >= 1 && required <= 10)) required = 2;
+    const r = {
+      rid: rid8(), nonce: rid8(), pcKey: rid8() + rid8(),
+      amount: cleanName(b.amount) || '5,000만 원', payee: cleanName(b.payee) || '○○상사', required,
+      status: 'pending', createdAt: Date.now(), expiresAt: Date.now() + REQUEST_TTL_MS,
+      done: [], current: null, seq: 0, log: [], names: {}
+    };
+    trialNewCode(r);
+    r.expireTimer = setTimeout(() => { if (r.status === 'pending') { reqLog(r, 'expired'); trialFinish(r, 'expired'); trialEmit(r); } }, REQUEST_TTL_MS + 500);
+    trials.set(r.rid, r);
+    reqLog(r, 'created', { amount: r.amount, payee: r.payee, required });
+    addEvent('request-created', { amount: r.amount, payee: r.payee, required });
+    emitAdmin();
+    const base = `${req.protocol}://${req.get('host')}`;
+    res.json({ rid: r.rid, pcKey: r.pcKey, phoneUrl: `${base}/tr.html?r=${r.rid}&n=${r.nonce}`, state: Object.assign(trialState(r), { code: r.code }) });
+  });
+  app.get('/ma/trial/request/:rid', (req, res) => {
+    const r = trialLive(req.params.rid);
+    if (!r) return res.status(404).json({ error: 'noRequest' });
+    res.json(Object.assign(trialState(r), { code: r.status === 'pending' && !r.current ? r.code : null }));
+  });
+  // 휴대폰 참여: 차례가 비어 있으면 확인 번호 후보 3개를 준다
+  app.post('/ma/trial/join', (req, res) => {
+    const { rid, n } = req.body || {};
+    const did = cleanDid((req.body || {}).did);
+    const r = trialLive(rid);
+    if (!r || n !== r.nonce || !did) return res.json({ error: 'noRequest' });
+    const info = trialState(r);
+    if (r.status !== 'pending') return res.json({ error: 'ended', status: r.status, state: info });
+    const mine = r.done.find(x => x.did === did);
+    if (mine) return res.json({ error: mine.state === 'approved' ? 'already' : 'blocked', name: mine.name, state: info });
+    if (r.current && r.current.did !== did) return res.json({ wait: true, state: info });
+    if (r.current && r.current.did === did) return res.json({ turn: { pi: r.current.pi, turnEndsAt: r.current.endsAt, fails: r.current.fails, maxFails: MAX_FAILS, hint: DEMO_PIN, name: r.current.name }, state: info });
+    res.json({ candidates: r.candidates, state: info });
+  });
+  // 확인 번호 선택 → 맞으면 그 참여자 차례 시작(전용 숫자판 + 임시번호)
+  app.post('/ma/trial/match', (req, res) => {
+    const { rid, n, pick } = req.body || {};
+    const did = cleanDid((req.body || {}).did);
+    const r = trialLive(rid);
+    if (!r || n !== r.nonce || !did) return res.json({ error: 'noRequest' });
+    if (r.status !== 'pending') return res.json({ error: 'ended', status: r.status });
+    if (r.done.find(x => x.did === did)) return res.json({ error: 'already' });
+    if (r.current) return res.json(r.current.did === did ? { ok: true, turn: { pi: r.current.pi, turnEndsAt: r.current.endsAt, fails: r.current.fails, maxFails: MAX_FAILS, hint: DEMO_PIN, name: r.current.name } } : { wait: true });
+    if (Number(pick) !== r.code) { reqLog(r, 'mismatch'); trialEmit(r); return res.json({ ok: false, mismatch: true }); }
+    const name = r.names[did] || (r.names[did] = ('참여자 ' + (++r.seq)));
+    reqLog(r, 'matched', { name });
+    const turn = trialStartTurn(r, did, name, 0);
+    trialEmit(r);
+    res.json({ ok: true, turn });
+  });
+  // PC(VIK) 좌표 제출 → 현재 참여자의 숫자판으로 되돌려 임시번호(1357)와 비교
+  app.post('/ma/trial/submit', (req, res) => {
+    const { rid, pcKey, cSequence } = req.body || {};
+    const r = trialLive(rid);
+    if (!r) return res.status(404).json({ error: 'noRequest' });
+    if (pcKey !== r.pcKey) return res.status(403).json({ error: 'notPc' });
+    if (r.status !== 'pending' || !r.current) return res.json({ ok: false, reason: 'noTurn' });
+    if (!Array.isArray(cSequence) || cSequence.length !== PIN_LEN) return res.json({ ok: false, reason: 'badCoord' });
+    const cur = r.current;
+    const cellLayout = new Array(12).fill(null);
+    for (let d = 0; d < 10; d++) cellLayout[NUMERIC_INDICES[cur.pi[d]]] = d;
+    const digits = cSequence.map(i => (Number.isInteger(i) && i >= 0 && i < 12) ? cellLayout[i] : null);
+    const ok = !digits.includes(null) && digits.join('') === DEMO_PIN;
+    clearTimeout(cur.timer);
+    r.current = null;   // 사용한 숫자판 폐기
+    let blocked = false, fails = cur.fails;
+    if (ok) {
+      r.done.push({ did: cur.did, name: cur.name, state: 'approved', at: Date.now() });
+      reqLog(r, 'approved', { name: cur.name });
+      io.to(`tr-ph-${rid}-${cur.did}`).emit('tr-result', { ok: true });
+      if (r.done.filter(x => x.state === 'approved').length >= r.required) { reqLog(r, 'done'); trialFinish(r, 'done'); }
+      else { trialNewCode(r); io.to(`tr-req-${rid}`).emit('tr-free'); }
+    } else {
+      fails = cur.fails + 1;
+      if (fails >= MAX_FAILS) {
+        blocked = true;
+        r.done.push({ did: cur.did, name: cur.name, state: 'blocked', at: Date.now() });
+        reqLog(r, 'blocked', { name: cur.name });
+        io.to(`tr-ph-${rid}-${cur.did}`).emit('tr-result', { ok: false, blocked: true });
+        trialNewCode(r); io.to(`tr-req-${rid}`).emit('tr-free');
+      } else {
+        reqLog(r, 'failed', { name: cur.name, fails });
+        const turn = trialStartTurn(r, cur.did, cur.name, fails);
+        io.to(`tr-ph-${rid}-${cur.did}`).emit('tr-result', { ok: false, fails, maxFails: MAX_FAILS, turn });
+      }
+    }
+    trialEmit(r);
+    res.json({ ok, name: cur.name, fails, maxFails: MAX_FAILS, blocked });
+  });
+  app.post('/ma/trial/cancel', (req, res) => {
+    const { rid, pcKey } = req.body || {};
+    const r = trialLive(rid);
+    if (!r || pcKey !== r.pcKey) return res.status(403).json({ error: 'notPc' });
+    if (r.status === 'pending') { reqLog(r, 'cancelled'); trialFinish(r, 'cancelled'); trialEmit(r); }
+    res.json({ ok: true });
+  });
+  // 휴대폰 화면을 닫거나 [취소] → 차례 반납
+  app.post('/ma/trial/leave', (req, res) => {
+    const { rid, n } = req.body || {};
+    const did = cleanDid((req.body || {}).did);
+    const r = trialLive(rid);
+    if (r && n === r.nonce && r.status === 'pending' && r.current && r.current.did === did) {
+      clearTimeout(r.current.timer);
+      reqLog(r, 'left', { name: r.current.name });
+      r.current = null; trialNewCode(r);
+      io.to(`tr-req-${rid}`).emit('tr-free');
+      trialEmit(r);
+    }
+    res.json({ ok: true });
+  });
+  setInterval(() => { const now = Date.now(); for (const [k, r] of trials) if (r.status !== 'pending' && now - r.endedAt > 60 * 60 * 1000) trials.delete(k); }, 5 * 60 * 1000);
+
   // ───────────── 소켓 ─────────────
   io.on('connection', (socket) => {
     socket.on('ma-join-pc', ({ rid, pcKey }) => {
@@ -531,6 +718,15 @@ module.exports = function setupMultiApproval(app, io) {
       const r = requests.get(rid);
       const p = r && r.participants.get(pt);
       if (p) { socket.join(`ma-req-${rid}`); socket.join(`ma-ph-${rid}-${p.approverId}`); socket.emit('ma-state', requestState(r)); }
+    });
+    socket.on('tr-join-pc', ({ rid, pcKey }) => {
+      const r = trials.get(rid);
+      if (r && pcKey === r.pcKey) { socket.join(`tr-pc-${rid}`); socket.emit('ma-state', Object.assign(trialState(r), { code: r.status === 'pending' && !r.current ? r.code : null })); }
+    });
+    socket.on('tr-join-phone', ({ rid, n, did }) => {
+      const r = trials.get(rid);
+      did = cleanDid(did);
+      if (r && n === r.nonce && did) { socket.join(`tr-req-${rid}`); socket.join(`tr-ph-${rid}-${did}`); }
     });
     socket.on('ma-join-admin', () => { socket.join('ma-admin'); socket.emit('ma-admin', adminState()); });
   });

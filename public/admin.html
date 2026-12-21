@@ -188,7 +188,7 @@ function render() {
   document.getElementById('modeS').classList.toggle('on', S.account.enrollMode === 'simple');
   const body = document.getElementById('apBody');
   body.innerHTML = S.approvers.length ? S.approvers.map(a =>
-    '<tr><td class="name">' + esc(a.name) + '</td><td><span class="tag ' + a.mode + '">' + t('modeName')[a.mode] + '</span></td><td>' + esc(fmt(a.createdAt)) + '</td>'
+    '<tr><td class="name">' + esc(a.name) + '</td><td><span class="tag ' + a.mode + '">' + t('modeName')[a.mode] + '</span>' + (a.demo ? ' <span class="tag simple">' + (LANG === 'ko' ? '체험' : 'Demo') + '</span>' : '') + '</td><td>' + esc(fmt(a.createdAt)) + '</td>'
     + '<td><input type="checkbox" data-preset="' + a.id + '"' + (a.preset ? ' checked' : '') + '></td>'
     + '<td style="text-align:right"><button class="btn btn-danger btn-sm' + (armedDel === a.id ? ' armed' : '') + '" data-del="' + a.id + '">' + (armedDel === a.id ? t('delSure') : t('del')) + '</button></td></tr>'
   ).join('') : '<tr><td colspan="5" class="empty">' + t('noAp') + '</td></tr>';
